@@ -5,7 +5,7 @@ import contextlib
 import decky
 
 from backend.monitor import BatteryMonitor
-from backend.service import BatteryService
+from backend.service import BatteryService, boot_time
 from backend.settings import BatterySettings
 
 
@@ -16,8 +16,36 @@ class Plugin:
             charging_threshold=self.config["charging_threshold"],
             low_threshold=self.config["low_threshold"],
             hysteresis=self.config["hysteresis"],
+            early_margin=self.config["early_margin"],
+            early_enabled=self.config["early_enabled"],
+            final_enabled=self.config["final_enabled"],
         )
-        return BatteryService(monitor=monitor)
+        return BatteryService(monitor=monitor, check_interval=self.config["check_interval"])
+
+    def _sample(self):
+        result = self.service.check()
+        battery = result["battery"] or {}
+        self.snapshot = {
+            "capacity": battery.get("capacity"),
+            "status": battery.get("status"),
+            "target": result.get("target"),
+            "minutes": result.get("minutes"),
+        }
+        self.sampled_at = boot_time()
+        return result
+
+    async def get_battery_status(self):
+        # With notifications off, read only while the panel requests data.
+        if not self.config["enabled"] and (
+            self.sampled_at is None or boot_time() - self.sampled_at >= self.config["check_interval"]
+        ):
+            self._sample()
+        return self.snapshot
+
+    async def test_notification(self):
+        # Give the user time to close Quick Access and return to the game.
+        await asyncio.sleep(5)
+        await decky.emit("battery_alert", "test", None, None, None)
 
     async def get_settings(self):
         return self.config.copy()
@@ -25,8 +53,12 @@ class Plugin:
     async def save_settings(self, settings: dict):
         saved = self.settings.save(settings)
 
+        if saved == self.config:
+            return saved.copy()
         self.config = saved
         self.service = self._create_service()
+        self.snapshot = None
+        self.sampled_at = None
 
         # Despertar el monitor para aplicar cambios.
         self.settings_changed.set()
@@ -40,7 +72,7 @@ class Plugin:
         while True:
             try:
                 if self.config["enabled"]:
-                    result = self.service.check()
+                    result = self._sample()
                     battery = result["battery"]
                     event = result["event"]
 
@@ -55,6 +87,9 @@ class Plugin:
                             "battery_alert",
                             event,
                             capacity,
+                            (self.config["charging_threshold"] if event.endswith("charging")
+                             else self.config["low_threshold"]),
+                            result.get("minutes"),
                         )
 
             except asyncio.CancelledError:
@@ -77,12 +112,17 @@ class Plugin:
                 self.settings_changed.clear()
 
     async def _main(self):
+        task = getattr(self, "monitor_task", None)
+        if task is not None and not task.done():
+            return
         self.settings = BatterySettings(
             decky.DECKY_PLUGIN_SETTINGS_DIR
         )
 
         self.config = self.settings.load()
         self.service = self._create_service()
+        self.snapshot = None
+        self.sampled_at = None
         self.settings_changed = asyncio.Event()
 
         self.monitor_task = asyncio.create_task(

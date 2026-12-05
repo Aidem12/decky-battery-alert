@@ -158,7 +158,27 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
             "battery_alert",
             "charging",
             80,
+            80,
+            None,
         )
+
+    async def test_test_notification_uses_event_channel(self):
+        with patch.object(asyncio, "sleep", new_callable=AsyncMock) as delay:
+            await self.plugin.test_notification()
+        delay.assert_awaited_once_with(5)
+        self.decky.emit.assert_awaited_once_with("battery_alert", "test", None, None, None)
+
+    async def test_restart_after_unload(self):
+        self.service.check.return_value = {"battery": None, "event": None}
+        await self.plugin._main()
+        first = self.plugin.monitor_task
+        await self.plugin._main()
+        self.assertIs(first, self.plugin.monitor_task)
+        await self.plugin._unload()
+        self.assertTrue(first.cancelled())
+        await self.plugin._main()
+        await asyncio.sleep(0)
+        self.assertFalse(self.plugin.monitor_task.done())
 
     async def test_recovers_from_read_error(self):
         """Verify recovery from a temporary battery read error."""

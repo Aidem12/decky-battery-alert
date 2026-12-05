@@ -110,6 +110,33 @@ class TestSettingsIntegration(unittest.IsolatedAsyncioTestCase):
             original,
         )
 
+    async def test_changed_limits_start_with_a_new_baseline(self):
+        from backend.service import BatteryService
+
+        self.service_patch.stop()
+        settings = await self.plugin.get_settings()
+        settings["low_threshold"] = 35
+        await self.plugin.save_settings(settings)
+        self.assertIsInstance(self.plugin.service, BatteryService)
+        self.plugin.service.reader = Mock()
+        self.plugin.service.reader.read.side_effect = [
+            {"capacity": level, "status": "Discharging"} for level in (32, 34, 35, 39, 33)
+        ]
+        self.assertEqual([self.plugin._sample()["event"] for _ in range(5)],
+                         [None, None, None, None, "low_battery"])
+        snapshot = await self.plugin.get_battery_status()
+        self.assertEqual((snapshot["capacity"], snapshot["target"]), (33, 35))
+
+    async def test_disabled_panel_read_is_cached_and_silent(self):
+        settings = await self.plugin.get_settings()
+        await self.plugin.save_settings(dict(settings, enabled=False))
+        self.mock_service.check.reset_mock()
+        first = await self.plugin.get_battery_status()
+        self.assertEqual(first["capacity"], 50)
+        self.assertEqual(await self.plugin.get_battery_status(), first)
+        self.mock_service.check.assert_called_once()
+        self.decky.emit.assert_not_awaited()
+
     async def test_disabled_monitor_skips_reading(self):
         settings = await self.plugin.get_settings()
         settings["enabled"] = False

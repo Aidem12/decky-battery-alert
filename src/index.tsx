@@ -1,42 +1,199 @@
 import {
-  PanelSection,
-  PanelSectionRow,
-  staticClasses,
+  ButtonItem, PanelSection, PanelSectionRow, SliderField, ToggleField, staticClasses,
 } from "@decky/ui";
-
-import { definePlugin } from "@decky/api";
+import {
+  addEventListener, removeEventListener, callable, definePlugin, toaster,
+} from "@decky/api";
+import { useEffect, useState } from "react";
 import { FaBatteryHalf } from "react-icons/fa";
 
-function Content() {
-  return (
-    <PanelSection title="Battery Monitor">
-      <PanelSectionRow>
-        <div>
-          Battery monitoring is not active yet.
-        </div>
-      </PanelSectionRow>
+type BatterySettings = {
+  enabled: boolean;
+  final_enabled: boolean;
+  early_enabled: boolean;
+  early_margin: number;
+  charging_threshold: number;
+  low_threshold: number;
+  hysteresis: number;
+  check_interval: number;
+};
+type BatteryStatus = {
+  capacity: number | null;
+  status: string | null;
+  target: number | null;
+  minutes: number | null;
+};
 
-      <PanelSectionRow>
-        <div>
-          Version 0.1.0 - Development
-        </div>
-      </PanelSectionRow>
-    </PanelSection>
+const getSettings = callable<[], BatterySettings>("get_settings");
+const saveSettings = callable<[settings: BatterySettings], BatterySettings>("save_settings");
+const getBattery = callable<[], BatteryStatus | null>("get_battery_status");
+const testNotification = callable<[], void>("test_notification");
+const title = "Decky Battery Alert";
+const unavailable = "Tiempo estimado no disponible";
+const states: Record<string, string> = {
+  Charging: "Cargando", Discharging: "Descargando", Full: "Carga completa",
+  "Not charging": "Carga en pausa", Unknown: "Estado desconocido",
+};
+
+function estimate(target: number | null, minutes: number | null) {
+  if (target === null || minutes == null) return unavailable;
+  return `Aproximadamente ${minutes} min para alcanzar el ${target}%.`;
+}
+
+function Content() {
+  const [settings, setSettings] = useState<BatterySettings | null>(null);
+  const [battery, setBattery] = useState<BatteryStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    getSettings()
+      .then((data) => { if (active) { setSettings(data); setError(null); } })
+      .catch(() => { if (active) setError("No se pudieron leer los ajustes."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const data = await getBattery();
+        if (active) setBattery(data);
+      } catch {
+        if (active) setBattery(null);
+      } finally {
+        if (active) timer = setTimeout(refresh, 5000);
+      }
+    }
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, []);
+
+  const updateSettings = (changes: Partial<BatterySettings>) => {
+    setSettings((current) => current ? { ...current, ...changes } : current);
+    setSaved(false);
+    setError(null);
+  };
+
+  const handleSave = async () => {
+    if (!settings || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await saveSettings(settings);
+      setSettings(result);
+      setSaved(true);
+    } catch {
+      setError("No se pudieron guardar los ajustes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTest = async () => {
+    setTesting(true);
+    setError(null);
+    try {
+      await testNotification();
+    } catch {
+      setError("No se pudo enviar la notificación de prueba.");
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  if (loading || !settings) {
+    return <PanelSection title="Ajustes de batería">
+      <PanelSectionRow>{loading ? "Cargando…" : error}</PanelSectionRow>
+      {!loading && <PanelSectionRow><ButtonItem layout="below" onClick={() => {
+        setLoading(true);
+        setAttempt(attempt + 1);
+      }}>Reintentar</ButtonItem></PanelSectionRow>}
+    </PanelSection>;
+  }
+
+  const maxMargin = Math.min(100 - settings.low_threshold, settings.charging_threshold);
+  const invalidMargin = settings.early_enabled && settings.early_margin > maxMargin;
+  const toggle = (key: "enabled" | "early_enabled" | "final_enabled", label: string) => (
+    <PanelSectionRow><ToggleField label={label} checked={settings[key]} disabled={saving}
+      onChange={(value) => updateSettings({ [key]: value })} /></PanelSectionRow>
   );
+  const slider = (key: "low_threshold" | "charging_threshold" | "early_margin",
+                  label: string, min: number) => (
+    <PanelSectionRow><SliderField label={label} value={settings[key]} min={min}
+      max={100} step={1} showValue disabled={saving}
+      onChange={(value) => updateSettings({ [key]: value })} /></PanelSectionRow>
+  );
+
+  return <>
+    <PanelSection title="Batería">
+      <PanelSectionRow>{battery?.capacity == null ? "Lectura de batería no disponible" :
+        `${battery.capacity}% · ${states[battery.status ?? "Unknown"] ?? battery.status}`}</PanelSectionRow>
+      <PanelSectionRow>{estimate(battery?.target ?? null, battery?.minutes ?? null)}</PanelSectionRow>
+    </PanelSection>
+    <PanelSection title="Notificaciones">
+      {toggle("enabled", "Activar notificaciones")}
+      {toggle("final_enabled", "Avisar al llegar al límite")}
+      {toggle("early_enabled", "Avisar antes de llegar")}
+    </PanelSection>
+    <PanelSection title="Límites">
+      {slider("low_threshold", "Límite de descarga (%)", 0)}
+      {slider("charging_threshold", "Límite de carga (%)", 0)}
+      {settings.early_enabled && slider("early_margin", "Margen de aviso (puntos)", 1)}
+      {settings.early_enabled && <PanelSectionRow>{invalidMargin
+        ? (maxMargin > 0 ? `Reduce el margen a ${maxMargin} puntos o menos.` :
+          "Para estos límites, desactiva el aviso anticipado.")
+        : `Aviso previo al ${settings.low_threshold + settings.early_margin}% al descargar y al ${settings.charging_threshold - settings.early_margin}% al cargar.`}
+      </PanelSectionRow>}
+    </PanelSection>
+    <PanelSection title="Configuración">
+      <PanelSectionRow>Histéresis de {settings.hysteresis} puntos · Lectura cada {settings.check_interval} s</PanelSectionRow>
+      <PanelSectionRow><ButtonItem layout="below" disabled={saving || invalidMargin}
+        onClick={handleSave}>{saving ? "Guardando…" : "Guardar ajustes"}</ButtonItem></PanelSectionRow>
+      {saved && <PanelSectionRow>Ajustes guardados.</PanelSectionRow>}
+      <PanelSectionRow><ButtonItem layout="below" disabled={testing} onClick={handleTest}>
+        {testing ? "Prueba en 5 s · Cierra el panel" : "Test Notification"}
+      </ButtonItem></PanelSectionRow>
+      {error && <PanelSectionRow>{error}</PanelSectionRow>}
+    </PanelSection>
+  </>;
 }
 
 export default definePlugin(() => {
+  const listener = addEventListener<[string, number | null, number | null, number | null]>(
+    "battery_alert", (event, capacity, target, minutes) => {
+      let body: string;
+      switch (event) {
+        case "test":
+          body = "Notificación de prueba de batería.";
+          break;
+        case "early_charging":
+        case "early_low_battery":
+          body = `Tu batería está al ${capacity}%. ${minutes == null
+            ? `Límite: ${target}%. ${unavailable}.` : estimate(target, minutes)}`;
+          break;
+        case "charging":
+        case "low_battery":
+          body = `Batería al ${capacity}%. Límite de ${event === "charging" ? "carga" : "descarga"} alcanzado (${target}%).`;
+          break;
+        default:
+          return;
+      }
+      toaster.toast({ title, body, showToast: true });
+    },
+  );
   return {
-    name: "Decky Battery Alert",
-
-    titleView: (
-      <div className={staticClasses.Title}>
-        Decky Battery Alert
-      </div>
-    ),
-
+    name: title,
+    titleView: <div className={staticClasses.Title}>{title}</div>,
     content: <Content />,
-
     icon: <FaBatteryHalf />,
+    onDismount() { removeEventListener("battery_alert", listener); },
   };
 });
