@@ -9,8 +9,12 @@ class BatteryReader:
         if not self.power_supply.is_dir():
             return None
 
-        for device in sorted(self.power_supply.iterdir()):
+        # Prefer the internal ACPI battery over connected peripherals.
+        for device in sorted(self.power_supply.iterdir(), key=lambda p: (not p.name.startswith("BAT"), p.name)):
             try:
+                scope = device / "scope"
+                if scope.exists() and scope.read_text().strip() == "Device":
+                    continue
                 if (device / "type").read_text().strip() == "Battery":
                     return device
             except (OSError, UnicodeError):
@@ -31,11 +35,18 @@ class BatteryReader:
             if not 0 <= capacity <= 100:
                 return None
 
-            return {
+            reading = {
                 "device": battery.name,
                 "capacity": capacity,
                 "status": status,
             }
+            for name in ("energy_now", "energy_full", "power_now", "charge_now",
+                         "charge_full", "current_now", "voltage_now"):
+                try:
+                    reading[name] = int((battery / name).read_text().strip())
+                except (OSError, ValueError, UnicodeError):
+                    continue
+            return reading
         except (OSError, ValueError, UnicodeError):
             return None
 
