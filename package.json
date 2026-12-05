@@ -1,17 +1,16 @@
 {
   "name": "decky-battery-alert",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Configurable battery alerts for Steam Deck",
   "type": "module",
   "scripts": {
     "build": "rollup -c",
     "watch": "rollup -c -w",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "pnpm run build && node --test tests/notifications.test.mjs"
   },
   "keywords": [
     "decky",
     "plugin",
-    "plugin-template",
     "steam-deck",
     "deck"
   ],
