@@ -1,57 +1,148 @@
-import os
 
-# The decky plugin module is located at decky-loader/plugin
-# For easy intellisense checkout the decky-loader code repo
-# and add the `decky-loader/plugin/imports` path to `python.analysis.extraPaths` in `.vscode/settings.json`
-import decky
 import asyncio
+import contextlib
+
+import decky
+
+from backend.monitor import BatteryMonitor
+from backend.service import BatteryService, boot_time
+from backend.settings import BatterySettings
+
 
 class Plugin:
-    # A normal method. It can be called from the TypeScript side using @decky/api.
-    async def add(self, left: int, right: int) -> int:
-        return left + right
 
-    async def long_running(self):
-        await asyncio.sleep(15)
-        # Passing through a bunch of random data, just as an example
-        await decky.emit("timer_event", "Hello from the backend!", True, 2)
+    def _create_service(self):
+        monitor = BatteryMonitor(
+            charging_threshold=self.config["charging_threshold"],
+            low_threshold=self.config["low_threshold"],
+            hysteresis=self.config["hysteresis"],
+            early_margin=self.config["early_margin"],
+            early_enabled=self.config["early_enabled"],
+            final_enabled=self.config["final_enabled"],
+        )
+        return BatteryService(monitor=monitor, check_interval=self.config["check_interval"])
 
-    # Asyncio-compatible long-running code, executed in a task when the plugin is loaded
+    def _sample(self):
+        result = self.service.check()
+        battery = result["battery"] or {}
+        self.snapshot = {
+            "capacity": battery.get("capacity"),
+            "status": battery.get("status"),
+            "target": result.get("target"),
+            "minutes": result.get("minutes"),
+        }
+        self.sampled_at = boot_time()
+        return result
+
+    async def get_battery_status(self):
+        # With notifications off, read only while the panel requests data.
+        if not self.config["enabled"] and (
+            self.sampled_at is None or boot_time() - self.sampled_at >= self.config["check_interval"]
+        ):
+            self._sample()
+        return self.snapshot
+
+    async def test_notification(self):
+        # Give the user time to close Quick Access and return to the game.
+        await asyncio.sleep(5)
+        await decky.emit("battery_alert", "test", None, None, None)
+
+    async def get_settings(self):
+        return self.config.copy()
+
+    async def save_settings(self, settings: dict):
+        saved = self.settings.save(settings)
+
+        if saved == self.config:
+            return saved.copy()
+        self.config = saved
+        self.service = self._create_service()
+        self.snapshot = None
+        self.sampled_at = None
+
+        # Despertar el monitor para aplicar cambios.
+        self.settings_changed.set()
+
+        decky.logger.info("Battery settings updated")
+        return saved.copy()
+
+    async def _battery_loop(self):
+        decky.logger.info("Battery monitoring started")
+
+        while True:
+            try:
+                if self.config["enabled"]:
+                    result = self._sample()
+                    battery = result["battery"]
+                    event = result["event"]
+
+                    if event is not None and battery is not None:
+                        capacity = battery["capacity"]
+
+                        decky.logger.info(
+                            f"Battery alert: {event} at {capacity}%"
+                        )
+
+                        await decky.emit(
+                            "battery_alert",
+                            event,
+                            capacity,
+                            (self.config["charging_threshold"] if event.endswith("charging")
+                             else self.config["low_threshold"]),
+                            result.get("minutes"),
+                        )
+
+            except asyncio.CancelledError:
+                raise
+
+            except Exception:
+                decky.logger.exception(
+                    "Error while monitoring battery"
+                )
+
+            # Esperar al intervalo o a un cambio de ajustes.
+            try:
+                await asyncio.wait_for(
+                    self.settings_changed.wait(),
+                    timeout=self.config["check_interval"],
+                )
+            except asyncio.TimeoutError:
+                pass
+            finally:
+                self.settings_changed.clear()
+
     async def _main(self):
-        self.loop = asyncio.get_event_loop()
-        decky.logger.info("Hello World!")
+        task = getattr(self, "monitor_task", None)
+        if task is not None and not task.done():
+            return
+        self.settings = BatterySettings(
+            decky.DECKY_PLUGIN_SETTINGS_DIR
+        )
 
-    # Function called first during the unload process, utilize this to handle your plugin being stopped, but not
-    # completely removed
+        self.config = self.settings.load()
+        self.service = self._create_service()
+        self.snapshot = None
+        self.sampled_at = None
+        self.settings_changed = asyncio.Event()
+
+        self.monitor_task = asyncio.create_task(
+            self._battery_loop()
+        )
+
+        decky.logger.info("Decky Battery Alert loaded")
+
     async def _unload(self):
-        decky.logger.info("Goodnight World!")
-        pass
+        task = getattr(self, "monitor_task", None)
 
-    # Function called after `_unload` during uninstall, utilize this to clean up processes and other remnants of your
-    # plugin that may remain on the system
+        if task is not None:
+            task.cancel()
+
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+            self.monitor_task = None
+
+        decky.logger.info("Decky Battery Alert unloaded")
+
     async def _uninstall(self):
-        decky.logger.info("Goodbye World!")
-        pass
-
-    async def start_timer(self):
-        self.loop.create_task(self.long_running())
-
-    # Migrations that should be performed before entering `_main()`.
-    async def _migration(self):
-        decky.logger.info("Migrating")
-        # Here's a migration example for logs:
-        # - `~/.config/decky-template/template.log` will be migrated to `decky.decky_LOG_DIR/template.log`
-        decky.migrate_logs(os.path.join(decky.DECKY_USER_HOME,
-                                               ".config", "decky-template", "template.log"))
-        # Here's a migration example for settings:
-        # - `~/homebrew/settings/template.json` is migrated to `decky.decky_SETTINGS_DIR/template.json`
-        # - `~/.config/decky-template/` all files and directories under this root are migrated to `decky.decky_SETTINGS_DIR/`
-        decky.migrate_settings(
-            os.path.join(decky.DECKY_HOME, "settings", "template.json"),
-            os.path.join(decky.DECKY_USER_HOME, ".config", "decky-template"))
-        # Here's a migration example for runtime data:
-        # - `~/homebrew/template/` all files and directories under this root are migrated to `decky.decky_RUNTIME_DIR/`
-        # - `~/.local/share/decky-template/` all files and directories under this root are migrated to `decky.decky_RUNTIME_DIR/`
-        decky.migrate_runtime(
-            os.path.join(decky.DECKY_HOME, "template"),
-            os.path.join(decky.DECKY_USER_HOME, ".local", "share", "decky-template"))
+        decky.logger.info("Decky Battery Alert uninstalled")

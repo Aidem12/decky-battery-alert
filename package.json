@@ -1,17 +1,16 @@
 {
   "name": "decky-battery-alert",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Configurable battery alerts for Steam Deck",
   "type": "module",
   "scripts": {
     "build": "rollup -c",
     "watch": "rollup -c -w",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "pnpm run build && node --test tests/notifications.test.mjs"
   },
   "keywords": [
     "decky",
     "plugin",
-    "plugin-template",
     "steam-deck",
     "deck"
   ],
@@ -23,6 +22,7 @@
     "@rollup/rollup-linux-x64-musl": "^4.53.3",
     "@types/react": "19.1.1",
     "@types/react-dom": "19.1.1",
+    "@types/react-router": "5.1.20",
     "@types/webpack": "^5.28.5",
     "rollup": "^4.53.3",
     "typescript": "^5.6.2"

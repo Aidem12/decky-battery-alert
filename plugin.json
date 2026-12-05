@@ -8,6 +8,6 @@
       "battery",
       "notifications"
     ],
-    "description": "Configurable battery notifications for Steam Deck."
+    "description": "Early and final battery alerts with configurable thresholds and time estimates for Steam Deck."
   }
 }
