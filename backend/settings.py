@@ -7,6 +7,9 @@ from pathlib import Path
 
 DEFAULT_SETTINGS = {
     "enabled": True,
+    "final_enabled": True,
+    "early_enabled": True,
+    "early_margin": 10,
     "charging_threshold": 80,
     "low_threshold": 20,
     "hysteresis": 3,
@@ -26,13 +29,15 @@ class BatterySettings:
         if set(settings) != set(DEFAULT_SETTINGS):
             raise ValueError("Invalid settings fields")
 
-        if type(settings["enabled"]) is not bool:
-            raise ValueError("Invalid enabled value")
+        for key in ("enabled", "final_enabled", "early_enabled"):
+            if type(settings[key]) is not bool:
+                raise ValueError(f"Invalid value: {key}")
 
         ranges = {
             "charging_threshold": (0, 100),
             "low_threshold": (0, 100),
             "hysteresis": (0, 100),
+            "early_margin": (1, 100),
             "check_interval": (5, 300),
         }
 
@@ -45,6 +50,11 @@ class BatterySettings:
             if not minimum <= value <= maximum:
                 raise ValueError(f"Invalid value: {key}")
 
+        if settings["early_enabled"] and settings["early_margin"] > min(
+            100 - settings["low_threshold"], settings["charging_threshold"]
+        ):
+            raise ValueError("Early warning falls outside the battery range")
+
         return settings.copy()
 
     def load(self):
@@ -55,6 +65,18 @@ class BatterySettings:
             with self.path.open("r", encoding="utf-8") as file:
                 data = json.load(file)
 
+            # Keep the original limits, even if an extreme limit leaves no
+            # space for an early warning in the new schema.
+            if isinstance(data, dict) and "early_margin" not in data:
+                low = data.get("low_threshold")
+                high = data.get("charging_threshold")
+                if type(low) is int and type(high) is int:
+                    room = min(100 - low, high)
+                    data["early_margin"] = max(1, min(10, room))
+                    data.setdefault("early_enabled", room > 0)
+            if isinstance(data, dict):
+                for key in ("early_enabled", "final_enabled"):
+                    data.setdefault(key, DEFAULT_SETTINGS[key])
             return self.validate(data)
 
         except (OSError, ValueError, TypeError):

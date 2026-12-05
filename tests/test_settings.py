@@ -38,6 +38,23 @@ class TestBatterySettings(unittest.TestCase):
 
     def test_invalid_threshold(self):
         config = DEFAULT_SETTINGS.copy()
+        config.update(early_margin=15, charging_threshold=12)
+        with self.assertRaises(ValueError):
+            self.settings.save(config)
+        config.update(early_enabled=False, low_threshold=99)
+        self.assertEqual(self.settings.save(config), config)
+
+    def test_legacy_settings_preserve_extreme_limits(self):
+        for high, margin, early in [(90, 10, True), (7, 7, True), (0, 1, False)]:
+            old = dict(enabled=False, low_threshold=25, charging_threshold=high,
+                       hysteresis=4, check_interval=25)
+            self.settings.path.write_text(json.dumps(old))
+            migrated = self.settings.load()
+            self.assertEqual(migrated, dict(old, final_enabled=True, early_enabled=early,
+                                            early_margin=margin))
+
+    def test_out_of_range_threshold(self):
+        config = DEFAULT_SETTINGS.copy()
         config["charging_threshold"] = 150
 
         with self.assertRaises(ValueError):
