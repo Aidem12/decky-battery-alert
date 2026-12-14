@@ -1,6 +1,6 @@
 # Decky Battery Alert status
 
-Version 0.2.0, first published release. Work happens on `feature/settings-ui` and reaches `main` through pull requests.
+Version 0.2.1 (released; 0.2.0 was the first release). Work happens on `feature/settings-ui` and reaches `main` through pull requests.
 
 - The backend tells crossings apart by direction and re-arms each alert through hysteresis. A settings change starts a new baseline. The boot-time clock together with the monotonic clock detects suspend between readings.
 - The standalone estimator uses energy/power, charge/current and, as a fallback, a window of percentage readings. With insufficient telemetry it returns `None`. `minutes_to(0)` gives the time until empty for the low-battery alert.
