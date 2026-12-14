@@ -64,7 +64,7 @@ class Plugin:
         values = self._example_alert(kind)
         # Give the user time to close Quick Access and return to the game.
         await asyncio.sleep(5)
-        await decky.emit("battery_alert", kind, *values)
+        await decky.emit("battery_alert", kind, *values, self.config["toast_duration"])
 
     async def get_settings(self):
         return self.config.copy()
@@ -110,6 +110,7 @@ class Plugin:
                              else self.config["low_threshold"]),
                             # At the low limit, report the time until 0% instead.
                             result.get("empty_minutes" if event == "low_battery" else "minutes"),
+                            self.config["toast_duration"],
                         )
 
             except asyncio.CancelledError:

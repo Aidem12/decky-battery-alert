@@ -43,7 +43,8 @@ function deliver(events) {
     // El cuadrado contiene un único ícono (componente de react-icons).
     const icon = swatch.Icon;
     assert.equal(typeof icon, "function");
-    return { title: toast.title, body: text(toast.body), color: swatch.color, icon };
+    return { title: toast.title, body: text(toast.body), color: swatch.color, icon,
+             duration: toast.duration, hasDuration: "duration" in toast };
   });
 }
 
@@ -79,6 +80,19 @@ test("Decky delivers compact alerts while the panel is closed and detaches on un
   assert.ok(shown.every((toast) => !toast.title.includes("Decky Battery Alert")));
   // En los límites alcanzados el porcentaje aparece solo en el título.
   for (const toast of [shown[2], shown[3], shown[6]]) assert.doesNotMatch(toast.body, /%/);
+});
+
+test("Toast duration follows the saved setting in seconds", () => {
+  const shown = deliver([
+    ["low_battery", 20, 20, 42, 12],
+    ["test", null, null, null, 3],
+    ["charging", 80, 80, null, 30],
+    ["charging", 80, 80, null],
+    ["charging", 80, 80, null, null],
+  ]);
+  assert.deepEqual(shown.map((toast) => toast.duration), [12000, 3000, 30000, undefined, undefined]);
+  // Sin valor se omite el campo para que Decky aplique su duración por defecto.
+  assert.deepEqual(shown.map((toast) => toast.hasDuration), [true, true, true, false, false]);
 });
 
 test("Toast lines fit the fixed-height toast with extreme values", () => {

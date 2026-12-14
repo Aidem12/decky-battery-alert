@@ -19,6 +19,7 @@ type BatterySettings = {
   low_threshold: number;
   hysteresis: number;
   check_interval: number;
+  toast_duration: number;
 };
 type BatteryStatus = {
   capacity: number | null;
@@ -159,6 +160,9 @@ function Content() {
       {toggle("enabled", "Activar notificaciones")}
       {toggle("final_enabled", "Avisar al llegar al límite")}
       {toggle("early_enabled", "Avisar antes de llegar")}
+      <PanelSectionRow><SliderField label="Duración en pantalla (s)" value={settings.toast_duration}
+        min={3} max={30} step={1} showValue disabled={saving}
+        onChange={(value) => updateSettings({ toast_duration: value })} /></PanelSectionRow>
     </PanelSection>
     <PanelSection title="Límites">
       {slider("low_threshold", "Límite de descarga (%)", 0)}
@@ -262,9 +266,11 @@ function alertText(kind: AlertKind, capacity: number | null, target: number | nu
 const isAlertKind = (event: string): event is AlertKind =>
   Object.prototype.hasOwnProperty.call(alertColors, event);
 
-function showAlert(kind: AlertKind, { title, body }: AlertText) {
+// `seconds` llega del backend (ajuste `toast_duration`); sin él, Decky usa su valor.
+function showAlert(kind: AlertKind, { title, body }: AlertText, seconds: number | null) {
   toaster.toast({
     title,
+    ...(typeof seconds === "number" && seconds > 0 ? { duration: seconds * 1000 } : {}),
     body: <span style={{ display: "block", whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.3 }}>
       <style>{toastCss}</style>
       {body}
@@ -276,10 +282,11 @@ function showAlert(kind: AlertKind, { title, body }: AlertText) {
 }
 
 export default definePlugin(() => {
-  const listener = addEventListener<[string, number | null, number | null, number | null]>(
-    "battery_alert", (event, capacity, target, minutes) => {
+  const listener = addEventListener<
+    [string, number | null, number | null, number | null, number | null]
+  >("battery_alert", (event, capacity, target, minutes, seconds) => {
       if (!isAlertKind(event)) return;
-      showAlert(event, alertText(event, capacity, target, minutes));
+      showAlert(event, alertText(event, capacity, target, minutes), seconds ?? null);
     },
   );
   return {

@@ -160,16 +160,19 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
             80,
             80,
             None,
+            self.plugin.config["toast_duration"],
         )
 
     async def test_test_notification_uses_event_channel(self):
+        self.plugin.config = {"toast_duration": 12}
         with patch.object(asyncio, "sleep", new_callable=AsyncMock) as delay:
             await self.plugin.test_notification()
         delay.assert_awaited_once_with(5)
-        self.decky.emit.assert_awaited_once_with("battery_alert", "test", None, None, None)
+        self.decky.emit.assert_awaited_once_with("battery_alert", "test", None, None, None, 12)
 
     async def test_example_alerts_use_saved_limits(self):
-        self.plugin.config = {"low_threshold": 20, "charging_threshold": 80, "early_margin": 10}
+        self.plugin.config = {"low_threshold": 20, "charging_threshold": 80, "early_margin": 10,
+                              "toast_duration": 8}
         expected = {
             "early_low_battery": (30, 20, 30),
             "low_battery": (20, 20, 45),
@@ -181,7 +184,7 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
             with patch.object(asyncio, "sleep", new_callable=AsyncMock) as delay:
                 await self.plugin.test_notification(kind)
             delay.assert_awaited_once_with(5)
-            self.decky.emit.assert_awaited_once_with("battery_alert", kind, *values)
+            self.decky.emit.assert_awaited_once_with("battery_alert", kind, *values, 8)
 
     async def test_example_alerts_stay_within_bounds(self):
         self.plugin.config = {"low_threshold": 95, "charging_threshold": 5, "early_margin": 10}
@@ -215,6 +218,7 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
 
         self.decky.emit.assert_awaited_once_with(
             "battery_alert", "low_battery", 20, self.plugin.config["low_threshold"], 42,
+            self.plugin.config["toast_duration"],
         )
 
     async def test_restart_after_unload(self):
