@@ -174,7 +174,6 @@ function Content() {
       <PanelSectionRow><ButtonItem layout="below" disabled={saving || invalidMargin}
         onClick={handleSave}>{saving ? t.saving : t.save}</ButtonItem></PanelSectionRow>
       {saved && <PanelSectionRow>{t.saved}</PanelSectionRow>}
-      {testButton("test", t.testGeneral)}
       <PanelSectionRow><ButtonItem layout="below" onClick={() => setShowCases(!showCases)}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           {t.testEach} {showCases ? <FaChevronUp /> : <FaChevronDown />}
