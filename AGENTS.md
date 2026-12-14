@@ -1,56 +1,59 @@
 # AGENTS.md — Decky Battery Alert
 
-Guía para agentes (Claude, Codex, Copilot) que trabajen en este repositorio.
+Guide for agents (Claude, Codex, Copilot) working in this repository.
 
-## Entorno de desarrollo
+## Development environment
 
-- Host: Windows (usuario `josev`), PowerShell 5.1.
-  - PowerShell 5.1 **no acepta `&&`** ni comandos de Linux: todo se ejecuta dentro de WSL.
-- WSL: distribución **Ubuntu 24.04**, usuario `aidem1262`.
-  - `wsl` a secas puede abrir otra distribución (Docker Desktop: entra como `root`,
-    sin `git`, con Windows en `/mnt/host/c`). Usar siempre:
+- Host: Windows (user `josev`), PowerShell 5.1.
+  - PowerShell 5.1 **does not accept `&&`** or Linux commands: run everything inside WSL.
+- WSL: **Ubuntu 24.04** distribution, user `aidem1262`.
+  - Plain `wsl` may open another distribution (Docker Desktop: logs in as `root`,
+    no `git`, Windows at `/mnt/host/c`). Always use:
     `wsl -d Ubuntu-24.04 -u aidem1262`
-    (o fijarla con `wsl --set-default Ubuntu-24.04`).
-  - Indicador correcto: `aidem1262@Aidem:~$`.
-- Proyecto: `/home/aidem1262/Proyectos/decky-battery-alert`
-  (desde Windows: `\\wsl.localhost\Ubuntu-24.04\home\aidem1262\Proyectos\decky-battery-alert`).
-- Disco de Windows desde WSL: `/mnt/c/Users/josev/` (Descargas: `/mnt/c/Users/josev/Downloads/`).
-- Herramientas: Node.js 22, pnpm 9, Python 3.12, git con credenciales de GitHub ya configuradas en WSL.
-  - Node.js y pnpm están instalados con **nvm** (`~/.nvm`), que solo se carga en shells
-    interactivos. Con `bash -lc` o `bash -c` fallan con `command not found`.
-    Ejecutar los comandos de Node con `bash -ic`:
+    (or make it the default with `wsl --set-default Ubuntu-24.04`).
+  - Expected prompt: `aidem1262@Aidem:~$`.
+- Project: `/home/aidem1262/Proyectos/decky-battery-alert`
+  (from Windows: `\\wsl.localhost\Ubuntu-24.04\home\aidem1262\Proyectos\decky-battery-alert`).
+- Windows drive from WSL: `/mnt/c/Users/josev/` (Downloads: `/mnt/c/Users/josev/Downloads/`).
+- Tools: Node.js 22, pnpm 9, Python 3.12, git and `gh` with GitHub credentials already set up in WSL.
+  - Node.js and pnpm are installed with **nvm** (`~/.nvm`), which only loads in interactive
+    shells. With `bash -lc` or `bash -c` they fail with `command not found`.
+    Run Node commands with `bash -ic`:
     `wsl -d Ubuntu-24.04 -u aidem1262 -- bash -ic "cd ~/Proyectos/decky-battery-alert && pnpm run build"`
 
-## Repositorio
+## Repository
 
-- Remoto: `https://github.com/Aidem12/decky-battery-alert.git` (`origin`).
-- Rama de trabajo: `feature/settings-ui` (sincronizada con `origin`).
-- Otras ramas: `main` (principal, PR #1 ya fusionado), `feature/battery-monitor` (backend).
-- No fusionar con `main`, publicar releases ni hacer force push sin autorización.
-- Commits pequeños con Conventional Commits.
+- Remote: `https://github.com/Aidem12/decky-battery-alert.git` (`origin`).
+- Working branch: `feature/settings-ui` (kept in sync with `origin`).
+- Other branches: `main` (default; changes arrive through pull requests with a merge commit),
+  `feature/battery-monitor` (backend).
+- Do not merge into `main`, publish releases or force push without authorization.
+- Small commits using Conventional Commits.
+- Write code, comments, documentation and commit messages in English.
+  User-facing text goes in `src/i18n.ts` in every supported language.
 
-## Estructura
+## Structure
 
-- `src/index.tsx`: panel React y notificaciones (`toaster.toast` de `@decky/api`).
-- `src/i18n.ts`: textos del panel y de los toasts en 10 idiomas (en, es, pt, fr, de, it, ru, zh, ja, ko).
-  El idioma sigue al de Steam; sin traducción, inglés. Todo texto nuevo va en todos los idiomas.
-- `main.py`: API de Decky y bucle de monitoreo; emite el evento `battery_alert`.
-- `backend/`: `battery.py`, `monitor.py` (umbrales/histéresis), `service.py`, `settings.py`, estimador.
-- `tools/package.py`: genera el ZIP instalable en `out/` (usa `dist/index.js`: ejecutar antes `pnpm run build`).
-- `tests/`: pruebas Python + `tests/notifications.test.mjs` (frontend compilado con Decky simulado).
-- `docs/agent-context.md`: progreso, decisiones y pendientes.
+- `src/index.tsx`: React panel and notifications (`toaster.toast` from `@decky/api`).
+- `src/i18n.ts`: panel and toast text in 10 languages (en, es, pt, fr, de, it, ru, zh, ja, ko).
+  The language follows Steam; without a translation, English is used. All new text goes in every language.
+- `main.py`: Decky API and monitoring loop; emits the `battery_alert` event.
+- `backend/`: `battery.py`, `monitor.py` (thresholds/hysteresis), `service.py`, `settings.py`, `estimator.py`.
+- `tools/package.py`: builds the installable ZIP in `out/` (uses `dist/index.js`: run `pnpm run build` first).
+- `tests/`: Python tests + `tests/notifications.test.mjs` (built frontend with a simulated Decky).
+- `docs/agent-context.md`: progress, decisions and open items.
 
-## Eventos de notificación
+## Notification events
 
-`battery_alert(event, capacity, target, minutes, duration)` con `event` en:
+`battery_alert(event, capacity, target, minutes, duration)` with `event` in:
 `early_low_battery`, `low_battery`, `early_charging`, `charging`, `test`.
-`minutes` es el tiempo hasta `target`, salvo en `low_battery`, donde es el tiempo hasta el 0 %.
-`duration` son los segundos en pantalla del toast (ajuste `toast_duration`, 3–30, por defecto 8).
-`test_notification(kind)` emite cualquiera de esos eventos con valores de ejemplo tras 5 s.
+`minutes` is the time until `target`, except for `low_battery`, where it is the time until 0%.
+`duration` is how long the toast stays on screen, in seconds (`toast_duration` setting, 3–30, default 8).
+`test_notification(kind)` emits any of these events with sample values after 5 s.
 
-## Validación
+## Validation
 
-Ejecutar en un shell interactivo (`bash -ic`) para que nvm cargue `node` y `pnpm`.
+Run in an interactive shell (`bash -ic`) so nvm loads `node` and `pnpm`.
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -61,12 +64,19 @@ node --test tests/notifications.test.mjs
 git diff --check
 ```
 
-No afirmar que algo se validó en Steam Deck si solo se probó en WSL.
+Do not claim something was validated on a Steam Deck if it was only tested in WSL.
 
-## Reglas de trabajo
+## Releases
 
-- Revisar `git status --short` y la rama antes de cambiar nada; no hacer operaciones destructivas.
-- Consultas focalizadas (`rg`, `sed`, `git diff`); excluir `node_modules`, `dist` y cachés.
-- No cambiar parámetros de energía: el plugin solo notifica.
-- Sin servicios externos, telemetría ni credenciales en la configuración.
-- Al dar comandos al usuario: indicar que van en la terminal de Ubuntu (WSL), no en PowerShell.
+- Version in `package.json`; tag `vX.Y.Z` on `main`.
+- Build the asset from `main` with `pnpm run build` and `python3 tools/package.py`, then attach
+  `out/decky-battery-alert-vX.Y.Z.zip` to the GitHub release.
+- A published version is not re-released: bump the version for new changes.
+
+## Working rules
+
+- Check `git status --short` and the current branch before changing anything; no destructive operations.
+- Focused queries (`rg`, `sed`, `git diff`); exclude `node_modules`, `dist` and caches.
+- Do not change power settings: the plugin only notifies.
+- No external services, telemetry or credentials in the configuration.
+- When giving commands to the user: say they go in the Ubuntu (WSL) terminal, not in PowerShell.

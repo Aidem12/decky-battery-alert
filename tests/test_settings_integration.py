@@ -79,7 +79,7 @@ class TestSettingsIntegration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["charging_threshold"], 85)
         self.assertEqual(saved["low_threshold"], 15)
 
-        # Comprobar que se reconstruyo el monitor.
+        # Check that the monitor was rebuilt.
         monitor = self.module.BatteryService.call_args.kwargs[
             "monitor"
         ]
@@ -87,7 +87,7 @@ class TestSettingsIntegration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(monitor.charging_threshold, 85)
         self.assertEqual(monitor.low_threshold, 15)
 
-        # Comprobar persistencia en disco.
+        # Check persistence on disk.
         stored = BatterySettings(self.temp.name).load()
         self.assertEqual(stored, saved)
 
@@ -143,13 +143,13 @@ class TestSettingsIntegration(unittest.IsolatedAsyncioTestCase):
 
         await self.plugin.save_settings(settings)
 
-        # Registrar las lecturas realizadas antes de desactivar.
+        # Record the readings taken before disabling.
         previous_calls = self.mock_service.check.call_count
 
-        # Forzar un intervalo corto para comprobar nuevos ciclos.
+        # Force a short interval to check for new cycles.
         self.plugin.config["check_interval"] = 0.01
 
-        # El monitor debe permanecer desactivado.
+        # The monitor must stay disabled.
         await asyncio.sleep(0.04)
 
         self.assertEqual(

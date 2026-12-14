@@ -56,7 +56,7 @@ if __name__ == "__main__":
     result = reader.read()
 
     if result is None:
-        print("No se pudo detectar una batería.")
+        print("No battery detected.")
     else:
         print(result)
 
