@@ -5,7 +5,8 @@ import {
   addEventListener, removeEventListener, callable, definePlugin, toaster,
 } from "@decky/api";
 import { useEffect, useState } from "react";
-import { FaBatteryHalf } from "react-icons/fa";
+import type { IconType } from "react-icons";
+import { FaBatteryHalf, FaBolt, FaCheck, FaExclamation, FaExclamationTriangle } from "react-icons/fa";
 
 type BatterySettings = {
   enabled: boolean;
@@ -166,27 +167,97 @@ function Content() {
   </>;
 }
 
+// Colores del indicador por tipo de alerta. La prueba usa un gris neutro.
+type AlertKind = "early_low_battery" | "low_battery" | "early_charging" | "charging" | "test";
+const alertColors: Record<AlertKind, string> = {
+  early_low_battery: "#F97316", // Descarga: aviso preventivo
+  low_battery: "#EF4444",       // Descarga: límite inferior alcanzado
+  early_charging: "#22C55E",    // Carga: aviso preventivo
+  charging: "#3B82F6",          // Carga: límite superior alcanzado
+  test: "#64748B",
+};
+
+// Steam limita el cuerpo del toast a una línea con puntos suspensivos. La regla
+// va dentro del propio toast porque se dibuja en otra ventana que el panel, y
+// solo afecta a los toasts de este plugin (clase raíz `dba-toast`).
+const toastClass = "dba-toast";
+const toastCss = `
+.${toastClass}, .${toastClass} > div { height: auto !important; max-height: none !important; }
+.${toastClass} div:not(.dba-swatch-slot) {
+  white-space: normal !important; text-overflow: clip !important;
+  overflow: visible !important; -webkit-line-clamp: unset !important;
+}`;
+
+// Ícono blanco dentro del cuadrado de color, uno por tipo de alerta.
+const alertIcons: Record<AlertKind, IconType> = {
+  early_low_battery: FaExclamation,
+  low_battery: FaExclamationTriangle,
+  early_charging: FaBolt,
+  charging: FaCheck,
+  test: FaBatteryHalf,
+};
+
+function AlertSwatch({ color, Icon }: { color: string; Icon: IconType }) {
+  return <div className="dba-swatch-slot" style={{
+    width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center",
+  }}>
+    <div className="dba-swatch-slot" style={{
+      width: 34, height: 34, borderRadius: 6, background: color,
+      boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+      display: "flex", alignItems: "center", justifyContent: "center",
+    }}>
+      <Icon size={20} color="#FFFFFF" aria-hidden />
+    </div>
+  </div>;
+}
+
+// El toast de Steam tiene altura fija: título (≤ 28 caracteres) con el dato
+// principal y una sola línea de cuerpo (≤ 34) con el detalle.
+type AlertText = { title: string; body: string };
+
+function towardsTarget(target: number | null, minutes: number | null) {
+  return minutes == null || target === null
+    ? `Límite ${target}% · tiempo no disponible`
+    : `Aprox. ${minutes} min para llegar al ${target}%`;
+}
+
+function alertText(kind: AlertKind, capacity: number | null, target: number | null,
+                   minutes: number | null): AlertText {
+  switch (kind) {
+    case "early_low_battery":
+      return { title: `Batería al ${capacity}%`, body: towardsTarget(target, minutes) };
+    case "low_battery":
+      return { title: `Batería baja: ${capacity}%`, body: `Límite de descarga alcanzado: ${target}%` };
+    case "early_charging":
+      return { title: `Cargando: ${capacity}%`, body: towardsTarget(target, minutes) };
+    case "charging":
+      return { title: `Carga al ${capacity}%`, body: `Límite de carga alcanzado (${target}%)` };
+    case "test":
+      return { title: "Battery Alert", body: "Notificación de prueba" };
+  }
+}
+
+const isAlertKind = (event: string): event is AlertKind =>
+  Object.prototype.hasOwnProperty.call(alertColors, event);
+
+function showAlert(kind: AlertKind, { title, body }: AlertText) {
+  toaster.toast({
+    title,
+    body: <span style={{ display: "block", whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.3 }}>
+      <style>{toastCss}</style>
+      {body}
+    </span>,
+    logo: <AlertSwatch color={alertColors[kind]} Icon={alertIcons[kind]} />,
+    className: toastClass,
+    showToast: true,
+  });
+}
+
 export default definePlugin(() => {
   const listener = addEventListener<[string, number | null, number | null, number | null]>(
     "battery_alert", (event, capacity, target, minutes) => {
-      let body: string;
-      switch (event) {
-        case "test":
-          body = "Notificación de prueba de batería.";
-          break;
-        case "early_charging":
-        case "early_low_battery":
-          body = `Tu batería está al ${capacity}%. ${minutes == null
-            ? `Límite: ${target}%. ${unavailable}.` : estimate(target, minutes)}`;
-          break;
-        case "charging":
-        case "low_battery":
-          body = `Batería al ${capacity}%. Límite de ${event === "charging" ? "carga" : "descarga"} alcanzado (${target}%).`;
-          break;
-        default:
-          return;
-      }
-      toaster.toast({ title, body, showToast: true });
+      if (!isAlertKind(event)) return;
+      showAlert(event, alertText(event, capacity, target, minutes));
     },
   );
   return {
