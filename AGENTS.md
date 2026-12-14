@@ -16,6 +16,10 @@ Guía para agentes (Claude, Codex, Copilot) que trabajen en este repositorio.
   (desde Windows: `\\wsl.localhost\Ubuntu-24.04\home\aidem1262\Proyectos\decky-battery-alert`).
 - Disco de Windows desde WSL: `/mnt/c/Users/josev/` (Descargas: `/mnt/c/Users/josev/Downloads/`).
 - Herramientas: Node.js 22, pnpm 9, Python 3.12, git con credenciales de GitHub ya configuradas en WSL.
+  - Node.js y pnpm están instalados con **nvm** (`~/.nvm`), que solo se carga en shells
+    interactivos. Con `bash -lc` o `bash -c` fallan con `command not found`.
+    Ejecutar los comandos de Node con `bash -ic`:
+    `wsl -d Ubuntu-24.04 -u aidem1262 -- bash -ic "cd ~/Proyectos/decky-battery-alert && pnpm run build"`
 
 ## Repositorio
 
@@ -30,7 +34,7 @@ Guía para agentes (Claude, Codex, Copilot) que trabajen en este repositorio.
 - `src/index.tsx`: panel React y notificaciones (`toaster.toast` de `@decky/api`).
 - `main.py`: API de Decky y bucle de monitoreo; emite el evento `battery_alert`.
 - `backend/`: `battery.py`, `monitor.py` (umbrales/histéresis), `service.py`, `settings.py`, estimador.
-- `tools/package.py`: genera el ZIP instalable.
+- `tools/package.py`: genera el ZIP instalable en `out/` (usa `dist/index.js`: ejecutar antes `pnpm run build`).
 - `tests/`: pruebas Python + `tests/notifications.test.mjs` (frontend compilado con Decky simulado).
 - `docs/agent-context.md`: progreso, decisiones y pendientes.
 
@@ -40,6 +44,8 @@ Guía para agentes (Claude, Codex, Copilot) que trabajen en este repositorio.
 `early_low_battery`, `low_battery`, `early_charging`, `charging`, `test`.
 
 ## Validación
+
+Ejecutar en un shell interactivo (`bash -ic`) para que nvm cargue `node` y `pnpm`.
 
 ```bash
 python3 -m unittest discover -s tests -v
