@@ -19,7 +19,7 @@ test("Decky delivers alerts while the panel is closed and detaches on unload", a
     connect: () => api,
   } };
   globalThis.SP_REACT = {};
-  globalThis.SP_JSX = { jsx: (type, props) => ({ type, props }) };
+  globalThis.SP_JSX = { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
   globalThis.DFL = { staticClasses: { Title: "Title" } };
 
   const { default: load } = await import("../dist/index.js");
@@ -32,6 +32,14 @@ test("Decky delivers alerts while the panel is closed and detaches on unload", a
   receive("test", null, null, null);
   receive("unknown", null, null, null);
   assert.equal(toasts.length, 5);
+  // El cuerpo es un nodo JSX: se extrae su texto y el color del indicador.
+  const text = (node) => typeof node === "string" ? node
+    : Array.isArray(node) ? node.map(text).join("")
+    : node?.type === "style" ? "" : node?.props ? text(node.props.children) : "";
+  for (const toast of toasts) toast.body = text(toast.body);
+  assert.deepEqual(toasts.map((toast) => toast.logo.props.color),
+    ["#F97316", "#22C55E", "#3B82F6", "#EF4444", "#64748B"]);
+  assert.ok(toasts.every((toast) => toast.className === "dba-toast"));
   assert.match(toasts[0].body, /30%.*Aproximadamente 15 min.*20%/);
   assert.match(toasts[1].body, /70%.*80%.*Tiempo estimado no disponible/);
   assert.match(toasts[2].body, /93%.*carga.*90%/);

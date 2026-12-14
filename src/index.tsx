@@ -166,6 +166,51 @@ function Content() {
   </>;
 }
 
+// Colores del indicador por tipo de alerta. La prueba usa un gris neutro.
+type AlertKind = "early_low_battery" | "low_battery" | "early_charging" | "charging" | "test";
+const alertColors: Record<AlertKind, string> = {
+  early_low_battery: "#F97316", // Descarga: aviso preventivo
+  low_battery: "#EF4444",       // Descarga: límite inferior alcanzado
+  early_charging: "#22C55E",    // Carga: aviso preventivo
+  charging: "#3B82F6",          // Carga: límite superior alcanzado
+  test: "#64748B",
+};
+
+// Steam limita el cuerpo del toast a una línea con puntos suspensivos. La regla
+// va dentro del propio toast porque se dibuja en otra ventana que el panel, y
+// solo afecta a los toasts de este plugin (clase raíz `dba-toast`).
+const toastClass = "dba-toast";
+const toastCss = `
+.${toastClass}, .${toastClass} > div { height: auto !important; max-height: none !important; }
+.${toastClass} div:not(.dba-swatch-slot) {
+  white-space: normal !important; text-overflow: clip !important;
+  overflow: visible !important; -webkit-line-clamp: unset !important;
+}`;
+
+function AlertSwatch({ color }: { color: string }) {
+  return <div className="dba-swatch-slot" style={{
+    width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center",
+  }}>
+    <div style={{
+      width: 34, height: 34, borderRadius: 6, background: color,
+      boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+    }} />
+  </div>;
+}
+
+function showAlert(kind: AlertKind, message: string) {
+  toaster.toast({
+    title,
+    body: <span style={{ display: "block", whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.3 }}>
+      <style>{toastCss}</style>
+      {message}
+    </span>,
+    logo: <AlertSwatch color={alertColors[kind]} />,
+    className: toastClass,
+    showToast: true,
+  });
+}
+
 export default definePlugin(() => {
   const listener = addEventListener<[string, number | null, number | null, number | null]>(
     "battery_alert", (event, capacity, target, minutes) => {
@@ -186,7 +231,7 @@ export default definePlugin(() => {
         default:
           return;
       }
-      toaster.toast({ title, body, showToast: true });
+      showAlert(event, body);
     },
   );
   return {
