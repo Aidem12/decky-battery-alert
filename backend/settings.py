@@ -14,6 +14,7 @@ DEFAULT_SETTINGS = {
     "low_threshold": 20,
     "hysteresis": 3,
     "check_interval": 15,
+    "toast_duration": 8,
 }
 
 
@@ -39,6 +40,7 @@ class BatterySettings:
             "hysteresis": (0, 100),
             "early_margin": (1, 100),
             "check_interval": (5, 300),
+            "toast_duration": (3, 30),
         }
 
         for key, (minimum, maximum) in ranges.items():
@@ -75,7 +77,7 @@ class BatterySettings:
                     data["early_margin"] = max(1, min(10, room))
                     data.setdefault("early_enabled", room > 0)
             if isinstance(data, dict):
-                for key in ("early_enabled", "final_enabled"):
+                for key in ("early_enabled", "final_enabled", "toast_duration"):
                     data.setdefault(key, DEFAULT_SETTINGS[key])
             return self.validate(data)
 

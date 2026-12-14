@@ -51,7 +51,22 @@ class TestBatterySettings(unittest.TestCase):
             self.settings.path.write_text(json.dumps(old))
             migrated = self.settings.load()
             self.assertEqual(migrated, dict(old, final_enabled=True, early_enabled=early,
-                                            early_margin=margin))
+                                            early_margin=margin, toast_duration=8))
+
+    def test_saved_settings_without_toast_duration_keep_their_values(self):
+        previous = DEFAULT_SETTINGS.copy()
+        del previous["toast_duration"]
+        previous.update(low_threshold=15, charging_threshold=85, check_interval=30)
+        self.settings.path.write_text(json.dumps(previous))
+        self.assertEqual(self.settings.load(), dict(previous, toast_duration=8))
+
+    def test_toast_duration_range(self):
+        for seconds in (3, 30):
+            config = dict(DEFAULT_SETTINGS, toast_duration=seconds)
+            self.assertEqual(self.settings.save(config)["toast_duration"], seconds)
+        for seconds in (2, 31, 8.5, "8"):
+            with self.assertRaises(ValueError):
+                self.settings.save(dict(DEFAULT_SETTINGS, toast_duration=seconds))
 
     def test_out_of_range_threshold(self):
         config = DEFAULT_SETTINGS.copy()
