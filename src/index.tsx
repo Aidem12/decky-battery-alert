@@ -9,6 +9,7 @@ import type { IconType } from "react-icons";
 import {
   FaBatteryHalf, FaBolt, FaCheck, FaChevronDown, FaChevronUp, FaExclamation, FaExclamationTriangle,
 } from "react-icons/fa";
+import { loadSteamLanguage, strings } from "./i18n";
 
 type BatterySettings = {
   enabled: boolean;
@@ -33,25 +34,12 @@ const saveSettings = callable<[settings: BatterySettings], BatterySettings>("sav
 const getBattery = callable<[], BatteryStatus | null>("get_battery_status");
 const testNotification = callable<[kind: AlertKind], void>("test_notification");
 // Ejemplos de cada aviso, con los límites guardados, en el menú plegable.
-const testCases: [AlertKind, string][] = [
-  ["early_low_battery", "Aviso previo de descarga"],
-  ["low_battery", "Límite de descarga alcanzado"],
-  ["early_charging", "Aviso previo de carga"],
-  ["charging", "Límite de carga alcanzado"],
-];
+const testCases = ["early_low_battery", "low_battery", "early_charging", "charging"] as const;
 const title = "Decky Battery Alert";
-const unavailable = "Tiempo estimado no disponible";
-const states: Record<string, string> = {
-  Charging: "Cargando", Discharging: "Descargando", Full: "Carga completa",
-  "Not charging": "Carga en pausa", Unknown: "Estado desconocido",
-};
-
-function estimate(target: number | null, minutes: number | null) {
-  if (target === null || minutes == null) return unavailable;
-  return `Aproximadamente ${minutes} min para alcanzar el ${target}%.`;
-}
 
 function Content() {
+  // Se lee en cada render: el panel se refresca cada 5 s y sigue al idioma de Steam.
+  const t = strings();
   const [settings, setSettings] = useState<BatterySettings | null>(null);
   const [battery, setBattery] = useState<BatteryStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,7 +54,7 @@ function Content() {
     let active = true;
     getSettings()
       .then((data) => { if (active) { setSettings(data); setError(null); } })
-      .catch(() => { if (active) setError("No se pudieron leer los ajustes."); })
+      .catch(() => { if (active) setError(strings().readError); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [attempt]);
@@ -103,7 +91,7 @@ function Content() {
       setSettings(result);
       setSaved(true);
     } catch {
-      setError("No se pudieron guardar los ajustes.");
+      setError(t.saveError);
     } finally {
       setSaving(false);
     }
@@ -115,7 +103,7 @@ function Content() {
     try {
       await testNotification(kind);
     } catch {
-      setError("No se pudo enviar la notificación de prueba.");
+      setError(t.testError);
     } finally {
       setTesting(null);
     }
@@ -123,17 +111,17 @@ function Content() {
   const testButton = (kind: AlertKind, label: string) => (
     <PanelSectionRow key={kind}><ButtonItem layout="below" disabled={testing !== null}
       onClick={() => handleTest(kind)}>
-      {testing === kind ? "Prueba en 5 s · Cierra el panel" : label}
+      {testing === kind ? t.testPending : label}
     </ButtonItem></PanelSectionRow>
   );
 
   if (loading || !settings) {
-    return <PanelSection title="Ajustes de batería">
-      <PanelSectionRow>{loading ? "Cargando…" : error}</PanelSectionRow>
+    return <PanelSection title={t.settingsTitle}>
+      <PanelSectionRow>{loading ? t.loading : error}</PanelSectionRow>
       {!loading && <PanelSectionRow><ButtonItem layout="below" onClick={() => {
         setLoading(true);
         setAttempt(attempt + 1);
-      }}>Reintentar</ButtonItem></PanelSectionRow>}
+      }}>{t.retry}</ButtonItem></PanelSectionRow>}
     </PanelSection>;
   }
 
@@ -150,42 +138,49 @@ function Content() {
       onChange={(value) => updateSettings({ [key]: value })} /></PanelSectionRow>
   );
 
+  const status = battery?.status ?? "Unknown";
+  const statusText = Object.prototype.hasOwnProperty.call(t.states, status)
+    ? t.states[status as keyof typeof t.states] : status;
+  const target = battery?.target ?? null;
+  const minutes = battery?.minutes ?? null;
+
   return <>
-    <PanelSection title="Batería">
-      <PanelSectionRow>{battery?.capacity == null ? "Lectura de batería no disponible" :
-        `${battery.capacity}% · ${states[battery.status ?? "Unknown"] ?? battery.status}`}</PanelSectionRow>
-      <PanelSectionRow>{estimate(battery?.target ?? null, battery?.minutes ?? null)}</PanelSectionRow>
+    <PanelSection title={t.batteryTitle}>
+      <PanelSectionRow>{battery?.capacity == null ? t.batteryUnavailable :
+        `${battery.capacity}% · ${statusText}`}</PanelSectionRow>
+      <PanelSectionRow>{target === null || minutes === null
+        ? t.estimateUnavailable : t.estimate(minutes, target)}</PanelSectionRow>
     </PanelSection>
-    <PanelSection title="Notificaciones">
-      {toggle("enabled", "Activar notificaciones")}
-      {toggle("final_enabled", "Avisar al llegar al límite")}
-      {toggle("early_enabled", "Avisar antes de llegar")}
-      <PanelSectionRow><SliderField label="Duración en pantalla (s)" value={settings.toast_duration}
+    <PanelSection title={t.notificationsTitle}>
+      {toggle("enabled", t.enable)}
+      {toggle("final_enabled", t.finalToggle)}
+      {toggle("early_enabled", t.earlyToggle)}
+      <PanelSectionRow><SliderField label={t.duration} value={settings.toast_duration}
         min={3} max={30} step={1} showValue disabled={saving}
         onChange={(value) => updateSettings({ toast_duration: value })} /></PanelSectionRow>
     </PanelSection>
-    <PanelSection title="Límites">
-      {slider("low_threshold", "Límite de descarga (%)", 0)}
-      {slider("charging_threshold", "Límite de carga (%)", 0)}
-      {settings.early_enabled && slider("early_margin", "Margen de aviso (puntos)", 1)}
+    <PanelSection title={t.limitsTitle}>
+      {slider("low_threshold", t.lowLimit, 0)}
+      {slider("charging_threshold", t.chargeLimit, 0)}
+      {settings.early_enabled && slider("early_margin", t.margin, 1)}
       {settings.early_enabled && <PanelSectionRow>{invalidMargin
-        ? (maxMargin > 0 ? `Reduce el margen a ${maxMargin} puntos o menos.` :
-          "Para estos límites, desactiva el aviso anticipado.")
-        : `Aviso previo al ${settings.low_threshold + settings.early_margin}% al descargar y al ${settings.charging_threshold - settings.early_margin}% al cargar.`}
+        ? (maxMargin > 0 ? t.reduceMargin(maxMargin) : t.disableEarly)
+        : t.earlyAt(settings.low_threshold + settings.early_margin,
+                    settings.charging_threshold - settings.early_margin)}
       </PanelSectionRow>}
     </PanelSection>
-    <PanelSection title="Configuración">
-      <PanelSectionRow>Histéresis de {settings.hysteresis} puntos · Lectura cada {settings.check_interval} s</PanelSectionRow>
+    <PanelSection title={t.configTitle}>
+      <PanelSectionRow>{t.configSummary(settings.hysteresis, settings.check_interval)}</PanelSectionRow>
       <PanelSectionRow><ButtonItem layout="below" disabled={saving || invalidMargin}
-        onClick={handleSave}>{saving ? "Guardando…" : "Guardar ajustes"}</ButtonItem></PanelSectionRow>
-      {saved && <PanelSectionRow>Ajustes guardados.</PanelSectionRow>}
-      {testButton("test", "Test Notification")}
+        onClick={handleSave}>{saving ? t.saving : t.save}</ButtonItem></PanelSectionRow>
+      {saved && <PanelSectionRow>{t.saved}</PanelSectionRow>}
+      {testButton("test", t.testGeneral)}
       <PanelSectionRow><ButtonItem layout="below" onClick={() => setShowCases(!showCases)}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          Probar cada aviso {showCases ? <FaChevronUp /> : <FaChevronDown />}
+          {t.testEach} {showCases ? <FaChevronUp /> : <FaChevronDown />}
         </span>
       </ButtonItem></PanelSectionRow>
-      {showCases && testCases.map(([kind, label]) => testButton(kind, label))}
+      {showCases && testCases.map((kind) => testButton(kind, t.cases[kind]))}
       {error && <PanelSectionRow>{error}</PanelSectionRow>}
     </PanelSection>
   </>;
@@ -239,27 +234,23 @@ function AlertSwatch({ color, Icon }: { color: string; Icon: IconType }) {
 // principal y una sola línea de cuerpo (≤ 34) con el detalle.
 type AlertText = { title: string; body: string };
 
-function towardsTarget(target: number | null, minutes: number | null) {
-  return minutes == null || target === null
-    ? `Límite ${target}% · tiempo no disponible`
-    : `Aprox. ${minutes} min para llegar al ${target}%`;
-}
-
 function alertText(kind: AlertKind, capacity: number | null, target: number | null,
                    minutes: number | null): AlertText {
+  const t = strings().toast;
+  const towards = minutes == null || target === null
+    ? t.towardsUnknown(target) : t.towards(minutes, target);
   switch (kind) {
     case "early_low_battery":
-      return { title: `Batería al ${capacity}%`, body: towardsTarget(target, minutes) };
+      return { title: t.earlyLowTitle(capacity), body: towards };
     case "low_battery":
       // El porcentaje va solo en el título; `minutes` es el tiempo hasta el 0%.
-      return { title: `Batería baja: ${capacity}%`, body: minutes == null
-        ? "Límite de descarga alcanzado" : `Quedan aprox. ${minutes} min de batería` };
+      return { title: t.lowTitle(capacity), body: minutes == null ? t.lowReached : t.lowLeft(minutes) };
     case "early_charging":
-      return { title: `Cargando: ${capacity}%`, body: towardsTarget(target, minutes) };
+      return { title: t.earlyChargeTitle(capacity), body: towards };
     case "charging":
-      return { title: `Carga al ${capacity}%`, body: "Límite de carga alcanzado" };
+      return { title: t.chargeTitle(capacity), body: t.chargeReached };
     case "test":
-      return { title: "Battery Alert", body: "Notificación de prueba" };
+      return { title: "Battery Alert", body: t.testBody };
   }
 }
 
@@ -282,6 +273,7 @@ function showAlert(kind: AlertKind, { title, body }: AlertText, seconds: number 
 }
 
 export default definePlugin(() => {
+  void loadSteamLanguage();
   const listener = addEventListener<
     [string, number | null, number | null, number | null, number | null]
   >("battery_alert", (event, capacity, target, minutes, seconds) => {
