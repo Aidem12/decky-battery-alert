@@ -36,7 +36,6 @@ export type Strings = {
   saved: string;
   saveError: string;
   testError: string;
-  testGeneral: string;
   testPending: string;
   testEach: string;
   cases: Record<"early_low_battery" | "low_battery" | "early_charging" | "charging", string>;
@@ -86,7 +85,6 @@ const en: Strings = {
   saved: "Settings saved.",
   saveError: "Couldn't save the settings.",
   testError: "Couldn't send the test notification.",
-  testGeneral: "Test notification",
   testPending: "Test in 5 s · Close the panel",
   testEach: "Test each alert",
   cases: {
@@ -141,7 +139,6 @@ const es: Strings = {
   saved: "Ajustes guardados.",
   saveError: "No se pudieron guardar los ajustes.",
   testError: "No se pudo enviar la notificación de prueba.",
-  testGeneral: "Probar notificación",
   testPending: "Prueba en 5 s · Cierra el panel",
   testEach: "Probar cada aviso",
   cases: {
@@ -196,7 +193,6 @@ const pt: Strings = {
   saved: "Ajustes salvos.",
   saveError: "Não foi possível salvar os ajustes.",
   testError: "Não foi possível enviar a notificação de teste.",
-  testGeneral: "Testar notificação",
   testPending: "Teste em 5 s · Feche o painel",
   testEach: "Testar cada aviso",
   cases: {
@@ -251,7 +247,6 @@ const fr: Strings = {
   saved: "Réglages enregistrés.",
   saveError: "Impossible d'enregistrer les réglages.",
   testError: "Impossible d'envoyer la notification de test.",
-  testGeneral: "Tester la notification",
   testPending: "Test dans 5 s · Fermez le panneau",
   testEach: "Tester chaque alerte",
   cases: {
@@ -306,7 +301,6 @@ const de: Strings = {
   saved: "Einstellungen gespeichert.",
   saveError: "Einstellungen konnten nicht gespeichert werden.",
   testError: "Testbenachrichtigung konnte nicht gesendet werden.",
-  testGeneral: "Benachrichtigung testen",
   testPending: "Test in 5 s · Panel schließen",
   testEach: "Jede Warnung testen",
   cases: {
@@ -361,7 +355,6 @@ const it: Strings = {
   saved: "Impostazioni salvate.",
   saveError: "Impossibile salvare le impostazioni.",
   testError: "Impossibile inviare la notifica di prova.",
-  testGeneral: "Prova notifica",
   testPending: "Prova tra 5 s · Chiudi il pannello",
   testEach: "Prova ogni avviso",
   cases: {
@@ -416,7 +409,6 @@ const ru: Strings = {
   saved: "Настройки сохранены.",
   saveError: "Не удалось сохранить настройки.",
   testError: "Не удалось отправить тестовое уведомление.",
-  testGeneral: "Тестовое уведомление",
   testPending: "Тест через 5 с · Закройте панель",
   testEach: "Проверить каждое уведомление",
   cases: {
@@ -471,7 +463,6 @@ const zh: Strings = {
   saved: "设置已保存。",
   saveError: "无法保存设置。",
   testError: "无法发送测试通知。",
-  testGeneral: "测试通知",
   testPending: "5 秒后测试 · 请关闭面板",
   testEach: "逐项测试提醒",
   cases: {
@@ -526,7 +517,6 @@ const ja: Strings = {
   saved: "設定を保存しました。",
   saveError: "設定を保存できませんでした。",
   testError: "テスト通知を送信できませんでした。",
-  testGeneral: "通知をテスト",
   testPending: "5 秒後にテスト · パネルを閉じてください",
   testEach: "各通知をテスト",
   cases: {
@@ -581,7 +571,6 @@ const ko: Strings = {
   saved: "설정이 저장되었습니다.",
   saveError: "설정을 저장할 수 없습니다.",
   testError: "테스트 알림을 보낼 수 없습니다.",
-  testGeneral: "알림 테스트",
   testPending: "5초 후 테스트 · 패널을 닫으세요",
   testEach: "각 알림 테스트",
   cases: {
