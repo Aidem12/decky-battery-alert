@@ -15,6 +15,7 @@ class ThresholdEstimator:
         self.rate = None
         self.source = None
         self.rate_count = 0
+        self.direction = self.capacity = self.level = None
 
     @staticmethod
     def _meter(battery):
@@ -84,11 +85,19 @@ class ThresholdEstimator:
             self.rate += 0.25 * (rate - self.rate)
         self.source = source
         self.rate_count += 1
-        if source == "meter" and self.rate_count < 3:
+        self.direction, self.capacity, self.level = direction, capacity, level
+        return self.minutes_to(target)
+
+    def minutes_to(self, target):
+        """Minutes from the last accepted sample to target in the current direction."""
+        if self.rate is None or self.capacity is None:
             return None
-        if direction * (target - capacity) <= 0:
+        if self.source == "meter" and self.rate_count < 3:
             return None
-        minutes = direction * (target - level) * 60 / self.rate
+        direction = self.direction
+        if direction * (target - self.capacity) <= 0:
+            return None
+        minutes = direction * (target - self.level) * 60 / self.rate
         if not 0 < minutes <= 24 * 60:
             return None
         return max(1, round(minutes))

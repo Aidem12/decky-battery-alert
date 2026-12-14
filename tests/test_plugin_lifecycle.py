@@ -168,6 +168,55 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
         delay.assert_awaited_once_with(5)
         self.decky.emit.assert_awaited_once_with("battery_alert", "test", None, None, None)
 
+    async def test_example_alerts_use_saved_limits(self):
+        self.plugin.config = {"low_threshold": 20, "charging_threshold": 80, "early_margin": 10}
+        expected = {
+            "early_low_battery": (30, 20, 30),
+            "low_battery": (20, 20, 45),
+            "early_charging": (70, 80, 25),
+            "charging": (80, 80, None),
+        }
+        for kind, values in expected.items():
+            self.decky.emit.reset_mock()
+            with patch.object(asyncio, "sleep", new_callable=AsyncMock) as delay:
+                await self.plugin.test_notification(kind)
+            delay.assert_awaited_once_with(5)
+            self.decky.emit.assert_awaited_once_with("battery_alert", kind, *values)
+
+    async def test_example_alerts_stay_within_bounds(self):
+        self.plugin.config = {"low_threshold": 95, "charging_threshold": 5, "early_margin": 10}
+        self.assertEqual(self.plugin._example_alert("early_low_battery")[0], 100)
+        self.assertEqual(self.plugin._example_alert("early_charging")[0], 0)
+
+    async def test_unknown_test_alert_is_rejected(self):
+        self.plugin.config = {"low_threshold": 20, "charging_threshold": 80, "early_margin": 10}
+        with patch.object(asyncio, "sleep", new_callable=AsyncMock):
+            with self.assertRaises(ValueError):
+                await self.plugin.test_notification("battery_full")
+        self.decky.emit.assert_not_awaited()
+
+    async def test_low_battery_alert_sends_minutes_until_empty(self):
+        event_received = asyncio.Event()
+
+        async def capture_event(*args):
+            event_received.set()
+
+        self.decky.emit.side_effect = capture_event
+        alert = {"battery": {"capacity": 20, "status": "Discharging"}, "event": "low_battery",
+                 "target": 20, "minutes": None, "empty_minutes": 42}
+        quiet = dict(alert, event=None)
+        readings = iter([alert])
+        self.service.check.side_effect = lambda: next(readings, quiet)
+
+        await self.plugin._main()
+        self.plugin.config["check_interval"] = 0.01
+        await asyncio.wait_for(event_received.wait(), timeout=1)
+        await self.plugin._unload()
+
+        self.decky.emit.assert_awaited_once_with(
+            "battery_alert", "low_battery", 20, self.plugin.config["low_threshold"], 42,
+        )
+
     async def test_restart_after_unload(self):
         self.service.check.return_value = {"battery": None, "event": None}
         await self.plugin._main()

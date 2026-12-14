@@ -45,5 +45,7 @@ class BatteryService:
         elif status == "Discharging":
             target = self.monitor.low_threshold
         minutes = self.estimator.update(battery, target, now)
+        # The low-battery alert reports the time left until the battery is empty.
+        empty_minutes = self.estimator.minutes_to(0) if status == "Discharging" else None
         return {"battery": battery, "event": self.monitor.update(battery),
-                "target": target, "minutes": minutes}
+                "target": target, "minutes": minutes, "empty_minutes": empty_minutes}
