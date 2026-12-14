@@ -1,9 +1,12 @@
-# Estado de Decky Battery Alert
+# Decky Battery Alert status
 
-Rama local `feature/settings-ui`, basada en `75d2d59`. La versión 0.2.0 continúa el panel existente e incluye límites en pasos de un punto, margen anticipado configurable, dos tipos de alerta independientes y estimaciones hasta el límite activo.
+Version 0.2.0, first published release. Work happens on `feature/settings-ui` and reaches `main` through pull requests.
 
-- El backend diferencia los cruces por dirección y rearma cada aviso por histéresis. Un cambio de configuración crea una nueva referencia. El reloj de arranque junto con el monotónico permite detectar suspensión entre lecturas.
-- El estimador aislado usa energía/potencia, carga/corriente y, como alternativa, una ventana de porcentajes. Con telemetría insuficiente devuelve `None`.
-- La interfaz escucha los eventos durante la vida del plugin. El botón de prueba da cinco segundos para cerrar el panel. El ZIP instala el backend en `py_modules`.
-- El README contiene los comandos para reproducir las pruebas Python, TypeScript, Rollup y el ensayo del frontend compilado con Decky simulado.
-- Pendiente de hardware: instalación y actualización en Steam Deck LCD/OLED, visibilidad sobre un juego, navegación con los controles físicos y recuperación tras suspensión real. Los cambios están preparados en la rama local.
+- The backend tells crossings apart by direction and re-arms each alert through hysteresis. A settings change starts a new baseline. The boot-time clock together with the monotonic clock detects suspend between readings.
+- The standalone estimator uses energy/power, charge/current and, as a fallback, a window of percentage readings. With insufficient telemetry it returns `None`. `minutes_to(0)` gives the time until empty for the low-battery alert.
+- The frontend listens for events for the plugin's whole lifetime. Toasts are compact (title ≤ 28, body ≤ 34 visible width) with a colour and an icon per alert type, and stay on screen for the `toast_duration` setting.
+- The panel offers a collapsible **Test each alert** menu. Each test uses the saved limits and arrives after five seconds so the panel can be closed.
+- Panel and toast text is translated into 10 languages in `src/i18n.ts` and follows the Steam language, with English as the fallback.
+- The ZIP installs the backend under `py_modules`.
+- Checked on a Steam Deck by the user: toast layout, colours and icons, and the low-battery alert.
+- Still to check on hardware: the per-alert tests, time on screen (especially long values), the language detection and long translated texts, LCD/OLED differences, navigation with the physical controls and recovery after a real suspend.

@@ -33,12 +33,12 @@ const getSettings = callable<[], BatterySettings>("get_settings");
 const saveSettings = callable<[settings: BatterySettings], BatterySettings>("save_settings");
 const getBattery = callable<[], BatteryStatus | null>("get_battery_status");
 const testNotification = callable<[kind: AlertKind], void>("test_notification");
-// Ejemplos de cada aviso, con los límites guardados, en el menú plegable.
+// Sample of each alert, using the saved limits, in the collapsible menu.
 const testCases = ["early_low_battery", "low_battery", "early_charging", "charging"] as const;
 const title = "Decky Battery Alert";
 
 function Content() {
-  // Se lee en cada render: el panel se refresca cada 5 s y sigue al idioma de Steam.
+  // Read on every render: the panel refreshes every 5 s and follows the Steam language.
   const t = strings();
   const [settings, setSettings] = useState<BatterySettings | null>(null);
   const [battery, setBattery] = useState<BatteryStatus | null>(null);
@@ -185,19 +185,19 @@ function Content() {
   </>;
 }
 
-// Colores del indicador por tipo de alerta. La prueba usa un gris neutro.
+// Indicator colour per alert type. The test uses a neutral grey.
 type AlertKind = "early_low_battery" | "low_battery" | "early_charging" | "charging" | "test";
 const alertColors: Record<AlertKind, string> = {
-  early_low_battery: "#F97316", // Descarga: aviso preventivo
-  low_battery: "#EF4444",       // Descarga: límite inferior alcanzado
-  early_charging: "#22C55E",    // Carga: aviso preventivo
-  charging: "#3B82F6",          // Carga: límite superior alcanzado
+  early_low_battery: "#F97316", // Discharging: early warning
+  low_battery: "#EF4444",       // Discharging: lower limit reached
+  early_charging: "#22C55E",    // Charging: early warning
+  charging: "#3B82F6",          // Charging: upper limit reached
   test: "#64748B",
 };
 
-// Steam limita el cuerpo del toast a una línea con puntos suspensivos. La regla
-// va dentro del propio toast porque se dibuja en otra ventana que el panel, y
-// solo afecta a los toasts de este plugin (clase raíz `dba-toast`).
+// Steam clips the toast body to one line with an ellipsis. The rule lives in
+// the toast itself because it is drawn in a different window from the panel,
+// and it only affects this plugin's toasts (root class `dba-toast`).
 const toastClass = "dba-toast";
 const toastCss = `
 .${toastClass}, .${toastClass} > div { height: auto !important; max-height: none !important; }
@@ -206,7 +206,7 @@ const toastCss = `
   overflow: visible !important; -webkit-line-clamp: unset !important;
 }`;
 
-// Ícono blanco dentro del cuadrado de color, uno por tipo de alerta.
+// White icon inside the coloured square, one per alert type.
 const alertIcons: Record<AlertKind, IconType> = {
   early_low_battery: FaExclamation,
   low_battery: FaExclamationTriangle,
@@ -229,8 +229,8 @@ function AlertSwatch({ color, Icon }: { color: string; Icon: IconType }) {
   </div>;
 }
 
-// El toast de Steam tiene altura fija: título (≤ 28 caracteres) con el dato
-// principal y una sola línea de cuerpo (≤ 34) con el detalle.
+// Steam toasts have a fixed height: a title (≤ 28 characters) with the main
+// figure and a single body line (≤ 34) with the detail.
 type AlertText = { title: string; body: string };
 
 function alertText(kind: AlertKind, capacity: number | null, target: number | null,
@@ -242,7 +242,7 @@ function alertText(kind: AlertKind, capacity: number | null, target: number | nu
     case "early_low_battery":
       return { title: t.earlyLowTitle(capacity), body: towards };
     case "low_battery":
-      // El porcentaje va solo en el título; `minutes` es el tiempo hasta el 0%.
+      // The percentage is only in the title; `minutes` is the time until 0%.
       return { title: t.lowTitle(capacity), body: minutes == null ? t.lowReached : t.lowLeft(minutes) };
     case "early_charging":
       return { title: t.earlyChargeTitle(capacity), body: towards };
@@ -256,7 +256,7 @@ function alertText(kind: AlertKind, capacity: number | null, target: number | nu
 const isAlertKind = (event: string): event is AlertKind =>
   Object.prototype.hasOwnProperty.call(alertColors, event);
 
-// `seconds` llega del backend (ajuste `toast_duration`); sin él, Decky usa su valor.
+// `seconds` comes from the backend (`toast_duration` setting); without it, Decky uses its default.
 function showAlert(kind: AlertKind, { title, body }: AlertText, seconds: number | null) {
   toaster.toast({
     title,

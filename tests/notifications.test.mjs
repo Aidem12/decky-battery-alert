@@ -23,20 +23,19 @@ globalThis.DFL = { staticClasses: { Title: "Title" } };
 
 const { default: load } = await import("../dist/index.js");
 
-// El cuerpo es un nodo JSX: se extrae su texto sin la regla <style>.
+// The body is a JSX node: extract its text without the <style> rule.
 const text = (node) => typeof node === "string" || typeof node === "number" ? String(node)
   : Array.isArray(node) ? node.map(text).join("")
   : node?.type === "style" ? "" : node?.props ? text(node.props.children) : "";
 
-// Idioma de Steam simulado (LocalizationManager); null = sin dato de Steam.
+// Simulated Steam language (LocalizationManager); null = no Steam data.
 function setSteamLanguage(language) {
   if (language === null) delete globalThis.window.LocalizationManager;
   else globalThis.window.LocalizationManager = { m_rgLocalesToUse: [language] };
 }
 
-// Carga el plugin, emite los eventos y devuelve los toasts ya simplificados.
-// Por defecto en español, el idioma en que se escribieron las pruebas.
-function deliver(events, language = "spanish") {
+// Load the plugin, emit the events and return the simplified toasts.
+function deliver(events, language = "english") {
   setSteamLanguage(language);
   toasts.length = 0;
   const plugin = load();
@@ -48,7 +47,7 @@ function deliver(events, language = "spanish") {
     assert.equal(toast.showToast, true);
     assert.equal(toast.className, "dba-toast");
     const swatch = toast.logo.props;
-    // El cuadrado contiene un único ícono (componente de react-icons).
+    // The square holds a single icon (a react-icons component).
     const icon = swatch.Icon;
     assert.equal(typeof icon, "function");
     return { title: toast.title, body: text(toast.body), color: swatch.color, icon,
@@ -56,6 +55,7 @@ function deliver(events, language = "spanish") {
   });
 }
 
+// Spanish texts: the first language the alerts were written and checked in.
 test("Decky delivers compact alerts while the panel is closed and detaches on unload", () => {
   const shown = deliver([
     ["early_low_battery", 30, 20, 15],
@@ -68,7 +68,7 @@ test("Decky delivers compact alerts while the panel is closed and detaches on un
     ["test", null, null, null],
     ["unknown", null, null, null],
     ["toString", null, null, null],
-  ]);
+  ], "spanish");
   assert.deepEqual(shown.map(({ title, body, color }) => ({ title, body, color })), [
     { title: "Batería al 30%", body: "Aprox. 15 min para llegar al 20%", color: "#F97316" },
     { title: "Batería al 30%", body: "Límite 20% · tiempo no disponible", color: "#F97316" },
@@ -79,14 +79,14 @@ test("Decky delivers compact alerts while the panel is closed and detaches on un
     { title: "Carga al 93%", body: "Límite de carga alcanzado", color: "#3B82F6" },
     { title: "Battery Alert", body: "Notificación de prueba", color: "#64748B" },
   ]);
-  // Un ícono distinto por tipo de alerta; el mismo tipo repite ícono.
+  // A different icon per alert type; the same type reuses its icon.
   const [earlyLow, , low, , earlyCharge, , charge, check] = shown.map((toast) => toast.icon);
   assert.equal(new Set([earlyLow, low, earlyCharge, charge, check]).size, 5);
   assert.equal(shown[1].icon, earlyLow);
   assert.equal(shown[3].icon, low);
   assert.equal(shown[5].icon, earlyCharge);
   assert.ok(shown.every((toast) => !toast.title.includes("Decky Battery Alert")));
-  // En los límites alcanzados el porcentaje aparece solo en el título.
+  // When a limit is reached the percentage appears only in the title.
   for (const toast of [shown[2], shown[3], shown[6]]) assert.doesNotMatch(toast.body, /%/);
 });
 
@@ -99,14 +99,14 @@ test("Toast duration follows the saved setting in seconds", () => {
     ["charging", 80, 80, null, null],
   ]);
   assert.deepEqual(shown.map((toast) => toast.duration), [12000, 3000, 30000, undefined, undefined]);
-  // Sin valor se omite el campo para que Decky aplique su duración por defecto.
+  // Without a value the field is left out so Decky applies its default duration.
   assert.deepEqual(shown.map((toast) => toast.hasDuration), [true, true, true, false, false]);
 });
 
 const steamLanguages = ["english", "spanish", "brazilian", "french", "german", "italian",
   "russian", "schinese", "japanese", "koreana"];
 
-// Ancho visible: chino, japonés, coreano y formas de ancho completo cuentan doble.
+// Visible width: Chinese, Japanese, Korean and full-width forms count twice.
 const width = (value) => [...value].reduce((total, char) => total +
   (/[ᄀ-ᅟ⺀-꓏가-힣豈-﫿＀-｠￠-￦]/u.test(char) ? 2 : 1), 0);
 
@@ -119,15 +119,15 @@ test("The language follows Steam, with English as the fallback", () => {
     ["german", "Testbenachrichtigung"], ["italian", "Notifica di prova"],
     ["russian", "Тестовое уведомление"], ["schinese", "测试通知"], ["zh-CN", "测试通知"],
     ["japanese", "テスト通知"], ["koreana", "테스트 알림"],
-    // Sin traducción: inglés.
+    // No translation: English.
     ["tchinese", "Test notification"], ["zh-TW", "Test notification"],
     ["klingon", "Test notification"], ["toString", "Test notification"],
   ];
-  // Sin dato de Steam se usa el idioma del sistema; solo se comprueba con uno inglés.
+  // Without Steam data the system language is used; only checked when it is English.
   if (/^en\b/.test(globalThis.navigator?.language ?? "")) cases.push([null, "Test notification"]);
   for (const [language, body] of cases) {
     const [toast] = deliver([["test", null, null, null]], language);
-    assert.equal(toast.body, body, `Idioma ${language}`);
+    assert.equal(toast.body, body, `Language ${language}`);
     assert.equal(toast.title, "Battery Alert");
   }
 });
@@ -163,8 +163,8 @@ test("Toast lines fit the fixed-height toast in every language", () => {
     ], language);
     assert.equal(shown.length, 8);
     for (const { title, body } of shown) {
-      assert.ok(width(title) <= 28, `${language}: título demasiado ancho (${width(title)}): ${title}`);
-      assert.ok(width(body) <= 34, `${language}: cuerpo demasiado ancho (${width(body)}): ${body}`);
+      assert.ok(width(title) <= 28, `${language}: title too wide (${width(title)}): ${title}`);
+      assert.ok(width(body) <= 34, `${language}: body too wide (${width(body)}): ${body}`);
       assert.doesNotMatch(`${title} ${body}`, /undefined|null|NaN/);
     }
   }
@@ -183,8 +183,8 @@ test("Toast lines fit the fixed-height toast with extreme values", () => {
   ]);
   assert.equal(shown.length, 8);
   for (const { title, body } of shown) {
-    assert.ok(title.length <= 28, `Título demasiado largo (${title.length}): ${title}`);
-    assert.ok(body.length <= 34, `Cuerpo demasiado largo (${body.length}): ${body}`);
+    assert.ok(title.length <= 28, `Title too long (${title.length}): ${title}`);
+    assert.ok(body.length <= 34, `Body too long (${body.length}): ${body}`);
     assert.doesNotMatch(body, /Aproximadamente/);
   }
 });

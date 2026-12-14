@@ -79,7 +79,7 @@ class Plugin:
         self.snapshot = None
         self.sampled_at = None
 
-        # Despertar el monitor para aplicar cambios.
+        # Wake the monitor to apply the changes.
         self.settings_changed.set()
 
         decky.logger.info("Battery settings updated")
@@ -121,7 +121,7 @@ class Plugin:
                     "Error while monitoring battery"
                 )
 
-            # Esperar al intervalo o a un cambio de ajustes.
+            # Wait for the interval or a settings change.
             try:
                 await asyncio.wait_for(
                     self.settings_changed.wait(),

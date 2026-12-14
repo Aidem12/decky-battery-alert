@@ -1,9 +1,9 @@
-// Traducciones del panel y de los toasts. El idioma sigue al de Steam (el de la
-// consola); si no es uno de los incluidos, se usa inglés.
+// Panel and toast translations. The language follows Steam (the console's
+// language); when it is not one of the included ones, English is used.
 //
-// Límite de los toasts (altura fija en Steam): título ≤ 28 y cuerpo ≤ 34 de
-// ancho, contando doble los caracteres anchos (chino, japonés, coreano), con
-// valores extremos: 100% y 999 min. tests/notifications.test.mjs lo comprueba.
+// Toast limits (fixed height in Steam): title ≤ 28 and body ≤ 34 of visible
+// width, counting wide characters (Chinese, Japanese, Korean) twice, with
+// extreme values: 100% and 999 min. tests/notifications.test.mjs checks it.
 
 type N = number | null;
 
@@ -596,7 +596,7 @@ const ko: Strings = {
 const translations = { en, es, pt, fr, de, it, ru, zh, ja, ko };
 export type Locale = keyof typeof translations;
 
-// Nombres de idioma de Steam (los de la consola) → traducción.
+// Steam language names (the console's) → translation.
 const steamLanguages: Record<string, Locale> = {
   english: "en", spanish: "es", latam: "es", brazilian: "pt", portuguese: "pt",
   french: "fr", german: "de", italian: "it", russian: "ru", schinese: "zh",
@@ -605,21 +605,21 @@ const steamLanguages: Record<string, Locale> = {
 
 const has = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
 
-// Acepta nombres de Steam ("spanish", "schinese") y códigos BCP 47 ("es-419", "zh-CN").
+// Accepts Steam names ("spanish", "schinese") and BCP 47 codes ("es-419", "zh-CN").
 export function localeFrom(value: unknown): Locale | null {
   if (typeof value !== "string" || !value) return null;
   const name = value.toLowerCase();
   if (has(steamLanguages, name)) return steamLanguages[name];
   const [base, ...rest] = name.split(/[-_]/);
-  // El chino tradicional no está incluido: mejor inglés que chino simplificado.
+  // Traditional Chinese is not included: English beats Simplified Chinese here.
   if (base === "zh" && rest.some((part) => ["tw", "hk", "mo", "hant"].includes(part))) return null;
   return has(translations, base) ? base as Locale : null;
 }
 
 let steamLanguage: string | null = null;
 
-// SteamClient.Settings.GetCurrentLanguage() confirma el idioma de Steam de forma
-// asíncrona; mientras tanto se usa LocalizationManager, que ya está cargado.
+// SteamClient.Settings.GetCurrentLanguage() confirms the Steam language
+// asynchronously; until then LocalizationManager, already loaded, is used.
 export async function loadSteamLanguage() {
   const client = (globalThis as {
     SteamClient?: { Settings?: { GetCurrentLanguage?: () => Promise<string> } };
@@ -628,7 +628,7 @@ export async function loadSteamLanguage() {
     const language = await client?.Settings?.GetCurrentLanguage?.();
     if (typeof language === "string") steamLanguage = language;
   } catch {
-    // Sin API de Steam se mantiene la detección síncrona.
+    // Without the Steam API the synchronous detection stays in use.
   }
 }
 

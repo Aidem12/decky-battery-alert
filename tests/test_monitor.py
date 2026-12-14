@@ -99,7 +99,7 @@ class TestBatteryMonitor(unittest.TestCase):
             "charging"
         )
 
-        # Histeresis de 3 puntos: bajar al 77%.
+        # 3-point hysteresis: drop to 77%.
         monitor.update(battery(77, "Charging"))
 
         self.assertEqual(
@@ -120,7 +120,7 @@ class TestBatteryHysteresis(unittest.TestCase):
             "charging"
         )
 
-        # Oscilaciones que no deben generar mas alertas.
+        # Fluctuations that must not trigger more alerts.
         for value in [79, 80, 79, 81, 78, 80]:
             self.assertIsNone(
                 monitor.update(battery(value, "Charging"))
@@ -136,7 +136,7 @@ class TestBatteryHysteresis(unittest.TestCase):
             "charging"
         )
 
-        # El margen de rearme es 80 - 3 = 77.
+        # The re-arm level is 80 - 3 = 77.
         monitor.update(battery(77, "Charging"))
 
         self.assertEqual(
@@ -154,14 +154,14 @@ class TestBatteryHysteresis(unittest.TestCase):
             "low_battery"
         )
 
-        # Una oscilacion pequena no debe repetir el aviso.
+        # A small fluctuation must not repeat the alert.
         monitor.update(battery(21, "Discharging"))
 
         self.assertIsNone(
             monitor.update(battery(20, "Discharging"))
         )
 
-        # El margen de rearme es 20 + 3 = 23.
+        # The re-arm level is 20 + 3 = 23.
         monitor.update(battery(23, "Discharging"))
 
         self.assertEqual(

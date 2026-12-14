@@ -16,10 +16,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
-        # Simular Decky Loader dentro de WSL.
+        # Simulate Decky Loader inside WSL.
         fake_decky = ModuleType("decky")
 
-        # Directorio temporal para las preferencias.
+        # Temporary directory for the preferences.
         self.settings_dir = tempfile.TemporaryDirectory()
 
         fake_decky.DECKY_PLUGIN_SETTINGS_DIR = (
@@ -29,7 +29,7 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
         fake_decky.logger = Mock()
         fake_decky.emit = AsyncMock()
 
-        # Cargar main.py utilizando el módulo Decky simulado.
+        # Load main.py with the simulated Decky module.
         spec = importlib.util.spec_from_file_location(
             "battery_plugin_under_test",
             PROJECT_ROOT / "main.py",
@@ -43,7 +43,7 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
         self.decky = fake_decky
         self.plugin = module.Plugin()
 
-        # Simular el servicio de lectura de batería.
+        # Simulate the battery reading service.
         self.service = Mock()
 
         self.service_patch = patch.object(
@@ -55,13 +55,13 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
         self.service_patch.start()
 
     async def asyncTearDown(self):
-        # Detener cualquier tarea activa.
+        # Stop any running task.
         await self.plugin._unload()
 
-        # Restaurar las dependencias simuladas.
+        # Restore the simulated dependencies.
         self.service_patch.stop()
 
-        # Eliminar los archivos temporales.
+        # Remove the temporary files.
         self.settings_dir.cleanup()
 
     async def test_monitor_starts_and_stops(self):
@@ -77,7 +77,7 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
 
         await self.plugin._main()
 
-        # Acelerar el monitoreo solo durante la prueba.
+        # Speed up monitoring for the test only.
         self.plugin.config["check_interval"] = 0.01
 
         await asyncio.sleep(0.05)
@@ -89,7 +89,7 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
 
         await self.plugin._unload()
 
-        # Comprobar que no continúa ejecutándose.
+        # Check that it no longer runs.
         count = self.service.check.call_count
 
         await asyncio.sleep(0.03)
@@ -146,7 +146,7 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
 
         self.plugin.config["check_interval"] = 0.01
 
-        # Esperar hasta recibir la notificación simulada.
+        # Wait for the simulated notification.
         await asyncio.wait_for(
             event_received.wait(),
             timeout=1,
@@ -270,18 +270,18 @@ class TestPluginLifecycle(unittest.IsolatedAsyncioTestCase):
 
         self.plugin.config["check_interval"] = 0.01
 
-        # Permitir varias comprobaciones.
+        # Allow several checks.
         await asyncio.sleep(0.05)
 
         await self.plugin._unload()
 
-        # El monitor debe continuar después del error.
+        # The monitor must keep going after the error.
         self.assertGreaterEqual(
             self.service.check.call_count,
             2,
         )
 
-        # Verificar que el error fue registrado.
+        # Check that the error was logged.
         self.decky.logger.exception.assert_called()
 
 

@@ -50,7 +50,7 @@ class TestSettingsWakeup(unittest.IsolatedAsyncioTestCase):
                 try:
                     await plugin._main()
 
-                    # Permitir la primera lectura.
+                    # Allow the first reading.
                     await asyncio.sleep(0.02)
 
                     settings = await plugin.get_settings()
@@ -62,7 +62,7 @@ class TestSettingsWakeup(unittest.IsolatedAsyncioTestCase):
                     # Ignorar lecturas anteriores.
                     service.check.reset_mock()
 
-                    # Confirmar que no consulta estando apagado.
+                    # Confirm that it does not read while disabled.
                     await asyncio.sleep(0.03)
                     service.check.assert_not_called()
 
@@ -83,7 +83,7 @@ class TestSettingsWakeup(unittest.IsolatedAsyncioTestCase):
                     settings["enabled"] = True
                     await plugin.save_settings(settings)
 
-                    # Debe despertar sin esperar 15 segundos.
+                    # It must wake up without waiting 15 seconds.
                     await asyncio.wait_for(
                         reading_detected.wait(),
                         timeout=0.5,
