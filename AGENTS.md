@@ -32,6 +32,8 @@ Guía para agentes (Claude, Codex, Copilot) que trabajen en este repositorio.
 ## Estructura
 
 - `src/index.tsx`: panel React y notificaciones (`toaster.toast` de `@decky/api`).
+- `src/i18n.ts`: textos del panel y de los toasts en 10 idiomas (en, es, pt, fr, de, it, ru, zh, ja, ko).
+  El idioma sigue al de Steam; sin traducción, inglés. Todo texto nuevo va en todos los idiomas.
 - `main.py`: API de Decky y bucle de monitoreo; emite el evento `battery_alert`.
 - `backend/`: `battery.py`, `monitor.py` (umbrales/histéresis), `service.py`, `settings.py`, estimador.
 - `tools/package.py`: genera el ZIP instalable en `out/` (usa `dist/index.js`: ejecutar antes `pnpm run build`).

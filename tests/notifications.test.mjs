@@ -28,8 +28,16 @@ const text = (node) => typeof node === "string" || typeof node === "number" ? St
   : Array.isArray(node) ? node.map(text).join("")
   : node?.type === "style" ? "" : node?.props ? text(node.props.children) : "";
 
+// Idioma de Steam simulado (LocalizationManager); null = sin dato de Steam.
+function setSteamLanguage(language) {
+  if (language === null) delete globalThis.window.LocalizationManager;
+  else globalThis.window.LocalizationManager = { m_rgLocalesToUse: [language] };
+}
+
 // Carga el plugin, emite los eventos y devuelve los toasts ya simplificados.
-function deliver(events) {
+// Por defecto en español, el idioma en que se escribieron las pruebas.
+function deliver(events, language = "spanish") {
+  setSteamLanguage(language);
   toasts.length = 0;
   const plugin = load();
   const receive = listeners.get("battery_alert");
@@ -93,6 +101,73 @@ test("Toast duration follows the saved setting in seconds", () => {
   assert.deepEqual(shown.map((toast) => toast.duration), [12000, 3000, 30000, undefined, undefined]);
   // Sin valor se omite el campo para que Decky aplique su duración por defecto.
   assert.deepEqual(shown.map((toast) => toast.hasDuration), [true, true, true, false, false]);
+});
+
+const steamLanguages = ["english", "spanish", "brazilian", "french", "german", "italian",
+  "russian", "schinese", "japanese", "koreana"];
+
+// Ancho visible: chino, japonés, coreano y formas de ancho completo cuentan doble.
+const width = (value) => [...value].reduce((total, char) => total +
+  (/[ᄀ-ᅟ⺀-꓏가-힣豈-﫿＀-｠￠-￦]/u.test(char) ? 2 : 1), 0);
+
+test("The language follows Steam, with English as the fallback", () => {
+  const cases = [
+    ["english", "Test notification"], ["spanish", "Notificación de prueba"],
+    ["latam", "Notificación de prueba"], ["es-419", "Notificación de prueba"],
+    ["brazilian", "Notificação de teste"], ["portuguese", "Notificação de teste"],
+    ["pt-BR", "Notificação de teste"], ["french", "Notification de test"],
+    ["german", "Testbenachrichtigung"], ["italian", "Notifica di prova"],
+    ["russian", "Тестовое уведомление"], ["schinese", "测试通知"], ["zh-CN", "测试通知"],
+    ["japanese", "テスト通知"], ["koreana", "테스트 알림"],
+    // Sin traducción: inglés.
+    ["tchinese", "Test notification"], ["zh-TW", "Test notification"],
+    ["klingon", "Test notification"], ["toString", "Test notification"],
+  ];
+  // Sin dato de Steam se usa el idioma del sistema; solo se comprueba con uno inglés.
+  if (/^en\b/.test(globalThis.navigator?.language ?? "")) cases.push([null, "Test notification"]);
+  for (const [language, body] of cases) {
+    const [toast] = deliver([["test", null, null, null]], language);
+    assert.equal(toast.body, body, `Idioma ${language}`);
+    assert.equal(toast.title, "Battery Alert");
+  }
+});
+
+test("English alerts read naturally", () => {
+  const shown = deliver([
+    ["early_low_battery", 30, 20, 15],
+    ["low_battery", 20, 20, 42],
+    ["low_battery", 19, 20, null],
+    ["early_charging", 70, 80, null],
+    ["charging", 80, 80, null],
+  ], "english");
+  assert.deepEqual(shown.map(({ title, body }) => [title, body]), [
+    ["Battery at 30%", "About 15 min to reach 20%"],
+    ["Battery low: 20%", "About 42 min of battery left"],
+    ["Battery low: 19%", "Discharge limit reached"],
+    ["Charging: 70%", "Limit 80% · time unavailable"],
+    ["Charged to 80%", "Charge limit reached"],
+  ]);
+});
+
+test("Toast lines fit the fixed-height toast in every language", () => {
+  for (const language of steamLanguages) {
+    const shown = deliver([
+      ["early_low_battery", 100, 100, 999],
+      ["early_low_battery", 100, 100, null],
+      ["low_battery", 100, 100, null],
+      ["low_battery", 100, 100, 999],
+      ["early_charging", 100, 100, 999],
+      ["early_charging", 100, 100, null],
+      ["charging", 100, 100, null],
+      ["test", 100, 100, 999],
+    ], language);
+    assert.equal(shown.length, 8);
+    for (const { title, body } of shown) {
+      assert.ok(width(title) <= 28, `${language}: título demasiado ancho (${width(title)}): ${title}`);
+      assert.ok(width(body) <= 34, `${language}: cuerpo demasiado ancho (${width(body)}): ${body}`);
+      assert.doesNotMatch(`${title} ${body}`, /undefined|null|NaN/);
+    }
+  }
 });
 
 test("Toast lines fit the fixed-height toast with extreme values", () => {
