@@ -6,7 +6,9 @@ import {
 } from "@decky/api";
 import { useEffect, useState } from "react";
 import type { IconType } from "react-icons";
-import { FaBatteryHalf, FaBolt, FaCheck, FaExclamation, FaExclamationTriangle } from "react-icons/fa";
+import {
+  FaBatteryHalf, FaBolt, FaCheck, FaChevronDown, FaChevronUp, FaExclamation, FaExclamationTriangle,
+} from "react-icons/fa";
 
 type BatterySettings = {
   enabled: boolean;
@@ -28,7 +30,14 @@ type BatteryStatus = {
 const getSettings = callable<[], BatterySettings>("get_settings");
 const saveSettings = callable<[settings: BatterySettings], BatterySettings>("save_settings");
 const getBattery = callable<[], BatteryStatus | null>("get_battery_status");
-const testNotification = callable<[], void>("test_notification");
+const testNotification = callable<[kind: AlertKind], void>("test_notification");
+// Ejemplos de cada aviso, con los límites guardados, en el menú plegable.
+const testCases: [AlertKind, string][] = [
+  ["early_low_battery", "Aviso previo de descarga"],
+  ["low_battery", "Límite de descarga alcanzado"],
+  ["early_charging", "Aviso previo de carga"],
+  ["charging", "Límite de carga alcanzado"],
+];
 const title = "Decky Battery Alert";
 const unavailable = "Tiempo estimado no disponible";
 const states: Record<string, string> = {
@@ -46,7 +55,8 @@ function Content() {
   const [battery, setBattery] = useState<BatteryStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
+  const [testing, setTesting] = useState<AlertKind | null>(null);
+  const [showCases, setShowCases] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -98,17 +108,23 @@ function Content() {
     }
   };
 
-  const handleTest = async () => {
-    setTesting(true);
+  const handleTest = async (kind: AlertKind) => {
+    setTesting(kind);
     setError(null);
     try {
-      await testNotification();
+      await testNotification(kind);
     } catch {
       setError("No se pudo enviar la notificación de prueba.");
     } finally {
-      setTesting(false);
+      setTesting(null);
     }
   };
+  const testButton = (kind: AlertKind, label: string) => (
+    <PanelSectionRow key={kind}><ButtonItem layout="below" disabled={testing !== null}
+      onClick={() => handleTest(kind)}>
+      {testing === kind ? "Prueba en 5 s · Cierra el panel" : label}
+    </ButtonItem></PanelSectionRow>
+  );
 
   if (loading || !settings) {
     return <PanelSection title="Ajustes de batería">
@@ -159,9 +175,13 @@ function Content() {
       <PanelSectionRow><ButtonItem layout="below" disabled={saving || invalidMargin}
         onClick={handleSave}>{saving ? "Guardando…" : "Guardar ajustes"}</ButtonItem></PanelSectionRow>
       {saved && <PanelSectionRow>Ajustes guardados.</PanelSectionRow>}
-      <PanelSectionRow><ButtonItem layout="below" disabled={testing} onClick={handleTest}>
-        {testing ? "Prueba en 5 s · Cierra el panel" : "Test Notification"}
+      {testButton("test", "Test Notification")}
+      <PanelSectionRow><ButtonItem layout="below" onClick={() => setShowCases(!showCases)}>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          Probar cada aviso {showCases ? <FaChevronUp /> : <FaChevronDown />}
+        </span>
       </ButtonItem></PanelSectionRow>
+      {showCases && testCases.map(([kind, label]) => testButton(kind, label))}
       {error && <PanelSectionRow>{error}</PanelSectionRow>}
     </PanelSection>
   </>;
@@ -227,11 +247,13 @@ function alertText(kind: AlertKind, capacity: number | null, target: number | nu
     case "early_low_battery":
       return { title: `Batería al ${capacity}%`, body: towardsTarget(target, minutes) };
     case "low_battery":
-      return { title: `Batería baja: ${capacity}%`, body: `Límite de descarga alcanzado: ${target}%` };
+      // El porcentaje va solo en el título; `minutes` es el tiempo hasta el 0%.
+      return { title: `Batería baja: ${capacity}%`, body: minutes == null
+        ? "Límite de descarga alcanzado" : `Quedan aprox. ${minutes} min de batería` };
     case "early_charging":
       return { title: `Cargando: ${capacity}%`, body: towardsTarget(target, minutes) };
     case "charging":
-      return { title: `Carga al ${capacity}%`, body: `Límite de carga alcanzado (${target}%)` };
+      return { title: `Carga al ${capacity}%`, body: "Límite de carga alcanzado" };
     case "test":
       return { title: "Battery Alert", body: "Notificación de prueba" };
   }

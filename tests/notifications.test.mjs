@@ -51,7 +51,8 @@ test("Decky delivers compact alerts while the panel is closed and detaches on un
   const shown = deliver([
     ["early_low_battery", 30, 20, 15],
     ["early_low_battery", 30, 20, null],
-    ["low_battery", 23, 25, null],
+    ["low_battery", 20, 20, 42],
+    ["low_battery", 19, 20, null],
     ["early_charging", 70, 80, 12],
     ["early_charging", 70, 80, null],
     ["charging", 93, 90, null],
@@ -62,18 +63,22 @@ test("Decky delivers compact alerts while the panel is closed and detaches on un
   assert.deepEqual(shown.map(({ title, body, color }) => ({ title, body, color })), [
     { title: "Batería al 30%", body: "Aprox. 15 min para llegar al 20%", color: "#F97316" },
     { title: "Batería al 30%", body: "Límite 20% · tiempo no disponible", color: "#F97316" },
-    { title: "Batería baja: 23%", body: "Límite de descarga alcanzado: 25%", color: "#EF4444" },
+    { title: "Batería baja: 20%", body: "Quedan aprox. 42 min de batería", color: "#EF4444" },
+    { title: "Batería baja: 19%", body: "Límite de descarga alcanzado", color: "#EF4444" },
     { title: "Cargando: 70%", body: "Aprox. 12 min para llegar al 80%", color: "#22C55E" },
     { title: "Cargando: 70%", body: "Límite 80% · tiempo no disponible", color: "#22C55E" },
-    { title: "Carga al 93%", body: "Límite de carga alcanzado (90%)", color: "#3B82F6" },
+    { title: "Carga al 93%", body: "Límite de carga alcanzado", color: "#3B82F6" },
     { title: "Battery Alert", body: "Notificación de prueba", color: "#64748B" },
   ]);
   // Un ícono distinto por tipo de alerta; el mismo tipo repite ícono.
-  const [earlyLow, , low, earlyCharge, , charge, check] = shown.map((toast) => toast.icon);
+  const [earlyLow, , low, , earlyCharge, , charge, check] = shown.map((toast) => toast.icon);
   assert.equal(new Set([earlyLow, low, earlyCharge, charge, check]).size, 5);
   assert.equal(shown[1].icon, earlyLow);
-  assert.equal(shown[4].icon, earlyCharge);
+  assert.equal(shown[3].icon, low);
+  assert.equal(shown[5].icon, earlyCharge);
   assert.ok(shown.every((toast) => !toast.title.includes("Decky Battery Alert")));
+  // En los límites alcanzados el porcentaje aparece solo en el título.
+  for (const toast of [shown[2], shown[3], shown[6]]) assert.doesNotMatch(toast.body, /%/);
 });
 
 test("Toast lines fit the fixed-height toast with extreme values", () => {
@@ -81,12 +86,13 @@ test("Toast lines fit the fixed-height toast with extreme values", () => {
     ["early_low_battery", 100, 100, 999],
     ["early_low_battery", 100, 100, null],
     ["low_battery", 100, 100, null],
+    ["low_battery", 100, 100, 999],
     ["early_charging", 100, 100, 999],
     ["early_charging", 100, 100, null],
     ["charging", 100, 100, null],
     ["test", 100, 100, 999],
   ]);
-  assert.equal(shown.length, 7);
+  assert.equal(shown.length, 8);
   for (const { title, body } of shown) {
     assert.ok(title.length <= 28, `Título demasiado largo (${title.length}): ${title}`);
     assert.ok(body.length <= 34, `Cuerpo demasiado largo (${body.length}): ${body}`);

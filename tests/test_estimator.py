@@ -22,6 +22,17 @@ class TestThresholdEstimator(unittest.TestCase):
         self.assertEqual(self.feed(self.sample), [None, None, 15])
         self.assertEqual(self.feed(self.sample, 25, (45,)), [8])
 
+    def test_minutes_to_other_target_uses_same_rate(self):
+        self.assertIsNone(self.estimator.minutes_to(0))
+        self.feed(self.sample, times=(0, 15))
+        self.assertIsNone(self.estimator.minutes_to(0))
+        self.feed(self.sample, times=(30,))
+        # 30% at 40%/h: 45 min to empty, none toward a level already passed.
+        self.assertEqual(self.estimator.minutes_to(0), 45)
+        self.assertIsNone(self.estimator.minutes_to(30))
+        self.estimator.update(reading(mode="Full"), None, 45)
+        self.assertIsNone(self.estimator.minutes_to(0))
+
     def test_fractional_energy_and_variable_power(self):
         self.sample["energy_now"] = 12_400_000
         self.assertEqual(self.feed(self.sample)[-1], 16)

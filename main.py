@@ -8,6 +8,8 @@ from backend.monitor import BatteryMonitor
 from backend.service import BatteryService, boot_time
 from backend.settings import BatterySettings
 
+TEST_ALERTS = ("test", "early_low_battery", "low_battery", "early_charging", "charging")
+
 
 class Plugin:
 
@@ -42,10 +44,27 @@ class Plugin:
             self._sample()
         return self.snapshot
 
-    async def test_notification(self):
+    def _example_alert(self, kind):
+        # Example values from the saved limits; the minutes are fixed samples.
+        if kind == "test":
+            return None, None, None
+        low = self.config["low_threshold"]
+        high = self.config["charging_threshold"]
+        margin = self.config["early_margin"]
+        return {
+            "early_low_battery": (min(100, low + margin), low, 30),
+            "low_battery": (low, low, 45),
+            "early_charging": (max(0, high - margin), high, 25),
+            "charging": (high, high, None),
+        }[kind]
+
+    async def test_notification(self, kind="test"):
+        if kind not in TEST_ALERTS:
+            raise ValueError(f"Unknown test alert: {kind}")
+        values = self._example_alert(kind)
         # Give the user time to close Quick Access and return to the game.
         await asyncio.sleep(5)
-        await decky.emit("battery_alert", "test", None, None, None)
+        await decky.emit("battery_alert", kind, *values)
 
     async def get_settings(self):
         return self.config.copy()
@@ -89,7 +108,8 @@ class Plugin:
                             capacity,
                             (self.config["charging_threshold"] if event.endswith("charging")
                              else self.config["low_threshold"]),
-                            result.get("minutes"),
+                            # At the low limit, report the time until 0% instead.
+                            result.get("empty_minutes" if event == "low_battery" else "minutes"),
                         )
 
             except asyncio.CancelledError:

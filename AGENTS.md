@@ -42,6 +42,8 @@ Guía para agentes (Claude, Codex, Copilot) que trabajen en este repositorio.
 
 `battery_alert(event, capacity, target, minutes)` con `event` en:
 `early_low_battery`, `low_battery`, `early_charging`, `charging`, `test`.
+`minutes` es el tiempo hasta `target`, salvo en `low_battery`, donde es el tiempo hasta el 0 %.
+`test_notification(kind)` emite cualquiera de esos eventos con valores de ejemplo tras 5 s.
 
 ## Validación
 
